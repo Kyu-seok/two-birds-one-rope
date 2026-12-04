@@ -110,4 +110,43 @@ describe("planning the timing and going-together Pieces", () => {
     expect(result.plan).not.toBeNull();
     expect(result.fair.rate).toBe(1);
   });
+
+  it("hops the together gap together", () => {
+    const { plan } = checkPiece(planned("together gap"), { tries: 10 });
+    expect(plan!.moves.map((m) => [m.edge, m.inStep ?? false])).toEqual([[5, false]]);
+  });
+
+  it("waits for the calm between gusts, and for the moving platform to come near", () => {
+    const moves = (name: string) => checkPiece(planned(name), { tries: 10 }).plan!.moves;
+    expect(moves("gusts").map((m) => m.wait)).toEqual(["calm"]);
+    expect(moves("moving platform").map((m) => [m.edge, m.wait])).toEqual([[5, "near"], [7.6, "near"]]);
+  });
+
+  it("hops up steps as well as over gaps, and plans no hops for the flat walk", () => {
+    expect(checkPiece(planned("steps"), { model: FLAWLESS, tries: 1 }).plan!.moves.map((m) => m.edge)).toEqual([3, 5.5]);
+    const flat = checkPiece(planned("flat walk"), { tries: 5 });
+    expect(flat).toMatchObject({ plan: { moves: [] }, thrustWindow: null, fair: { rate: 1 } });
+    expect(fairnessReport([flat])).toMatch(/flat walk.*100%.*no hops/);
+  });
+
+  it("gives the same numbers for the same seed on a timed Piece, every time", () => {
+    expect(checkPiece(planned("gusts"), { tries: 10, seed: 3 })).toEqual(checkPiece(planned("gusts"), { tries: 10, seed: 3 }));
+  });
+
+  it("counts a Bird that stayed on a crumbling platform too long as crumbled", () => {
+    const { fair } = checkPiece(planned("crumbling platforms"), { tries: 40 });
+    expect(fair.failures.crumbled).toBeGreaterThan(0);
+  });
+
+  it("counts a Bird the Rope held short, its partner hanging back, as left behind", () => {
+    const { teeth } = checkPiece(planned("together gap"), { tries: 20 });
+    expect(teeth!.carelessness).toBe("one Bird alone");
+    expect(teeth!.failures["left behind"]).toBeGreaterThan(teeth!.tries / 2);
+  });
+
+  it("finds careless pairs that hop into the gusts without waiting for the calm blown back", () => {
+    const { teeth } = checkPiece(planned("gusts"), { tries: 20 });
+    expect(teeth!.carelessness).toBe("ignoring timing");
+    expect(teeth!.failures["blown back"]).toBeGreaterThan(teeth!.tries / 2);
+  });
 });

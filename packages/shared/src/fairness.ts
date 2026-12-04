@@ -6,6 +6,7 @@ import { OPENING } from "./opening.ts";
 import { PHYSICS, initialWorld, stepWorld, type WorldState } from "./physics.ts";
 import { edgeAt, planShapes, waitOver, type PlanShape, type Wait } from "./planner.ts";
 import { isBlowing } from "./hazards.ts";
+import { teethFor, type Teeth } from "./teeth.ts";
 
 /**
  * Checking Pieces with Human Models (ADR 0009): a Piece is played many times by pairs of simulated
@@ -28,6 +29,8 @@ export interface HumanModel {
   reactionSeconds: number;
   /** In a move made together, one partner starts up to this much after the other. Drawn per try (s). */
   outOfStepSeconds: number;
+  /** Teeth's "one Bird alone": the partner out of step stays quiet this long (s), and nobody waits for a partner. */
+  hangsBackSeconds?: number;
 }
 
 export const HUMAN_MODEL: HumanModel = {
@@ -102,7 +105,7 @@ export type Failure =
   | "overshoot"
   /** ...standing on, or landing where, a crumbling platform gave way. */
   | "crumbled"
-  /** ...jumping while a gust blew it back. */
+  /** ...jumping while a gust blew it back. Also a pair that never got across because gusts kept blowing their hops back. */
   | "blown back"
   /** ...jumping while its partner stayed behind, so the Rope held it short. */
   | "left behind"
@@ -127,6 +130,8 @@ export interface CheckResult {
   thrustWindow: { from: number; to: number; db: number } | null;
   /** How careful pairs of Human Models do with the best plan. */
   fair: { rate: number; tries: number; failures: Record<Failure, number> };
+  /** How careless pairs do with it: null if the Piece punishes no carelessness, or no plan crosses it. */
+  teeth: Teeth | null;
 }
 
 /** The Thrusts a plan may aim for: from the jump threshold to full, a 0.2 dB step apart. */
@@ -142,36 +147,39 @@ export function checkPiece(check: PieceCheck, options: CheckOptions = {}): Check
   const { model = HUMAN_MODEL, tries = 200, seed = 1 } = options;
   const course = courseWith(check.piece);
   const result = { name: check.name, tier: check.piece.tier };
-  const noPlan = { ...result, plan: null, thrustWindow: null, fair: { rate: 0, tries: 0, failures: noFailures() } };
+  const noPlan = { ...result, plan: null, thrustWindow: null, fair: { rate: 0, tries: 0, failures: noFailures() }, teeth: null };
   const crosses = (plan: Plan) => playTry(check, course, plan, FLAWLESS, seededRandom(seed)) === "crossed";
   const fairFor = (plan: Plan) => monteCarlo(check, course, plan, model, tries, seed);
+  const teethOf = (plan: Plan) => teethFor(check.piece, plan, model, (careless, m) => monteCarlo(check, course, careless, m, tries, seed));
 
   const shapes = planShapes(check);
   if (shapes[0]!(1).moves.length === 0) {
     // Nothing to hop: walking across is the plan, at any Thrust.
     const plan = shapes[0]!(1);
-    return crosses(plan) ? { ...result, plan, thrustWindow: null, fair: fairFor(plan) } : noPlan;
+    return crosses(plan) ? { ...result, plan, thrustWindow: null, fair: fairFor(plan), teeth: teethOf(plan) } : noPlan;
   }
 
-  let chosen: { shape: PlanShape; window: { from: number; to: number }; candidates: number[]; rate: number } | undefined;
+  let chosen: { shape: PlanShape; window: { from: number; to: number }; candidates: number[]; fair: CheckResult["fair"] } | undefined;
   for (const shape of shapes) {
     const window = widestRun(THRUSTS.filter((t) => crosses(shape(t))));
     if (!window) continue;
     const middle = (window.from + window.to) / 2;
     const candidates = THRUSTS.filter((t) => t >= window.from && t <= window.to).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
-    const { rate } = fairFor(shape(candidates[0]!));
-    if (!chosen || rate > chosen.rate) chosen = { shape, window, candidates, rate };
+    const fair = fairFor(shape(candidates[0]!));
+    if (!chosen || fair.rate > chosen.fair.rate) chosen = { shape, window, candidates, fair };
+    if (fair.rate === 1) break;
   }
   if (!chosen) return noPlan;
 
-  let best: { plan: Plan; fair: CheckResult["fair"] } | undefined;
-  for (const t of chosen.candidates) {
-    const plan = chosen.shape(t);
+  const { shape, window, candidates } = chosen;
+  let best = { plan: shape(candidates[0]!), fair: chosen.fair };
+  for (const t of candidates.slice(1)) {
+    if (best.fair.rate === 1) break;
+    const plan = shape(t);
     const fair = fairFor(plan);
-    if (!best || fair.rate > best.fair.rate) best = { plan, fair };
+    if (fair.rate > best.fair.rate) best = { plan, fair };
   }
-  const { window } = chosen;
-  return { ...result, plan: best!.plan, thrustWindow: { ...window, db: (window.to - window.from) * RANGE_WIDTH_DB }, fair: best!.fair };
+  return { ...result, plan: best.plan, thrustWindow: { ...window, db: (window.to - window.from) * RANGE_WIDTH_DB }, fair: best.fair, teeth: teethOf(best.plan) };
 }
 
 function noFailures(): Record<Failure, number> {
@@ -260,6 +268,8 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
   const history: WorldState[] = [{ ...w0, birds: { pink: { ...w0.birds.pink, x: from - 3 }, blue: { ...w0.birds.blue, x: from - 2 } } }];
   const bonked: PerBird<boolean> = { pink: false, blue: false };
   const blown: PerBird<boolean> = { pink: false, blue: false };
+  const held: PerBird<boolean> = { pink: false, blue: false };
+  let blownEver = false;
   const tookOff: PerBird<number> = { pink: from - 3, blue: from - 2 };
   // Time to walk and hop, and to wait for a calm or a platform at each edge that asks it.
   const seconds = 8 + 3 * plan.moves.length + 6 * plan.moves.filter((m) => m.wait).length;
@@ -273,24 +283,29 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
       if (b.grounded) {
         bonked[bird] = false;
         blown[bird] = false;
+        held[bird] = false;
         tookOff[bird] = b.x;
         continue;
       }
-      if ((check.piece.gusts ?? []).some((g) => g.push < 0 && b.x >= g.from && b.x <= g.to && isBlowing(g, w.time))) blown[bird] = true;
+      if ((check.piece.gusts ?? []).some((g) => g.push < 0 && b.x >= g.from && b.x <= g.to && isBlowing(g, w.time))) blown[bird] = blownEver = true;
+      const p = w.birds[partnerOf(bird)];
+      if (p.grounded && p.x < b.x && Math.hypot(b.x - p.x, b.y - p.y) >= w.ropeLength - 0.05) held[bird] = true;
       if (check.piece.ceilings.some((c) => b.x > c.from && b.x < c.to && Math.abs(b.y + PHYSICS.birdHeight - c.height) < 1e-6)) {
         bonked[bird] = true;
       }
     }
     const dropped = BIRDS.find((bird) => w.birds[bird].y < 0);
-    if (dropped) return bonked[dropped] ? "bonk" : whyDropped(check.piece, w, dropped, tookOff[dropped], blown[dropped]);
+    if (dropped) return bonked[dropped] ? "bonk" : whyDropped(check.piece, w, dropped, tookOff[dropped], blown[dropped], held[dropped]);
     if (BIRDS.every((bird) => w.birds[bird].grounded && w.birds[bird].x > to)) return "crossed";
   }
-  return "stuck";
+  // Hopping into a gust that blows it back onto the near side, again and again.
+  return blownEver ? "blown back" : "stuck";
 
   /** The Thrust a player's voice gives on tick `i`, deciding from what it sees of the world. */
   function voice(bird: Bird, i: number): number {
     const me = players[bird];
     const now = history[i - 1]!.time;
+    if (model.hangsBackSeconds !== undefined && bird === lateBird && now < model.hangsBackSeconds) return 0;
     if (me.hupFrom !== null && me.hup) {
       const k = i - me.hupFrom;
       const peak = Math.min(1, Math.max(0, me.hup.thrust + me.errorsDb[me.hops % me.errorsDb.length]! / RANGE_WIDTH_DB));
@@ -304,10 +319,11 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
     const seen = history[Math.max(0, i - 1 - me.lag)]!;
     const self = seen.birds[bird];
     if (!self.grounded) return 0;
-    // The next edge ahead of a Bird, as this player sees it.
+    // The next edge ahead of a Bird, as this player sees it. One that landed against a step's
+    // wall, right at its edge, still has it ahead.
     const edge = (k: number) => edgeAt(check.piece, plan.moves[k]!, seen.time);
     const next = (x: number) => {
-      const k = plan.moves.findIndex((_, j) => x < edge(j));
+      const k = plan.moves.findIndex((_, j) => x < edge(j) + 1e-6);
       return k < 0 ? plan.moves.length : k;
     };
     const ready = (x: number, k: number) => k < plan.moves.length && x >= edge(k) - STOP;
@@ -315,12 +331,16 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
     const move = plan.moves[m];
     if (!move) return WALK;
     if (!ready(self.x, m)) return WALK;
-    // Quiet at the edge. Once the partner is seen ready (and the calm or the platform is there), hop, a reaction later.
+    // Quiet at the edge. Once the partner is seen ready, or already past it (and the calm or the
+    // platform is there), hop, a reaction later.
     const partner = seen.birds[partnerOf(bird)];
     const pm = next(partner.x);
-    const partnerReady = move.inStep
-      ? (partner.grounded && ready(partner.x, pm) && (pm === m - 1 || (pm === m && self.x >= partner.x))) || pm >= m + 2 || (pm === plan.moves.length && partner.grounded)
-      : partner.grounded && pm === m && ready(partner.x, m);
+    // One Bird alone (Teeth) waits for nobody.
+    const partnerReady =
+      model.hangsBackSeconds !== undefined ||
+      (move.inStep
+        ? (partner.grounded && ready(partner.x, pm) && (pm === m - 1 || (pm === m && self.x >= partner.x))) || pm >= m + 2 || (pm === plan.moves.length && partner.grounded)
+        : partner.grounded && (pm > m || (pm === m && ready(partner.x, m))));
     if (me.goAt === null && partnerReady && waitOver(check.piece, move, seen.time)) me.goAt = now + model.reactionSeconds + me.late;
     if (me.goAt === null || now + 1e-9 < me.goAt) return 0;
     me.hupFrom = i;
@@ -329,11 +349,13 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
   }
 }
 
-/** Why `bird` dropped in `w`, having taken off at `tookOff`, `blown` back by a gust on the way. */
-function whyDropped(p: Piece, w: WorldState, bird: Bird, tookOff: number, blown: boolean): Failure {
+/**
+ * Why `bird` dropped in `w`, having taken off at `tookOff`: `held` short by the Rope, its partner
+ * standing behind, or `blown` back by a gust on the way.
+ */
+function whyDropped(p: Piece, w: WorldState, bird: Bird, tookOff: number, blown: boolean, held: boolean): Failure {
   const b = w.birds[bird];
-  const partner = w.birds[partnerOf(bird)];
-  if (partner.grounded && partner.x < b.x && Math.hypot(b.x - partner.x, b.y - partner.y) >= w.ropeLength - 0.05) return "left behind";
+  if (held) return "left behind";
   if (blown) return "blown back";
   if (p.ground.some((s) => s.crumble && b.x >= s.from && b.x <= s.to)) return "crumbled";
   return shortOrOver(p, tookOff, b.x);
@@ -347,10 +369,10 @@ function shortOrOver(p: Piece, tookOff: number, x: number): Failure {
 
 /** A table of results, one row per Piece, for `npm run fairness`. */
 export function fairnessReport(results: readonly CheckResult[]): string {
-  const rows = [["Piece", "Tier", "Fair", "Aim", "Thrust window", "Most common failure"]];
+  const rows = [["Piece", "Tier", "Fair", "Teeth", "Aim", "Thrust window", "Most common failure"]];
   for (const r of results) {
     if (!r.plan) {
-      rows.push([r.name, r.tier, "no plan crosses it", "", "", ""]);
+      rows.push([r.name, r.tier, "no plan crosses it", "", "", "", ""]);
       continue;
     }
     const w = r.thrustWindow;
@@ -360,6 +382,7 @@ export function fairnessReport(results: readonly CheckResult[]): string {
       r.name,
       r.tier,
       `${Math.round(r.fair.rate * 100)}%`,
+      r.teeth ? `${Math.round(r.teeth.rate * 100)}% ${r.teeth.carelessness}` : "none",
       r.plan.moves[0]?.thrust.toFixed(2) ?? "",
       w ? `${w.from.toFixed(2)}–${w.to.toFixed(2)}, ${w.db.toFixed(1)} dB` : "no hops",
       common,

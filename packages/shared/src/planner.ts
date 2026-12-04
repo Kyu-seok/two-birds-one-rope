@@ -91,12 +91,25 @@ export function waitOver(p: Piece, move: Move, time: number): boolean {
   if (move.wait === "calm") return (p.gusts ?? []).every((g) => !isBlowing(g, time) && !isBlowing(g, time + CALM_LEFT));
   if (move.wait === "near") {
     const o = obstaclesOf(p).find((x) => x.edge === move.edge)!;
-    const period = Math.max(o.from.move?.period ?? 0, o.onto.move?.period ?? 0);
-    let narrowest = Infinity;
-    for (let k = 0; k < 120; k++) narrowest = Math.min(narrowest, gapAt(o, (period * k) / 120));
-    return gapAt(o, time) - narrowest < NEAR;
+    return gapAt(o, time) - narrowestGap(p, o) < NEAR;
   }
   return true;
+}
+
+const narrowest = new WeakMap<Piece, Map<number, number>>();
+
+/** How narrow a moving obstacle's gap gets over its platforms' cycle. */
+function narrowestGap(p: Piece, o: Obstacle): number {
+  const known = narrowest.get(p) ?? new Map<number, number>();
+  narrowest.set(p, known);
+  let gap = known.get(o.edge);
+  if (gap === undefined) {
+    const period = Math.max(o.from.move?.period ?? 0, o.onto.move?.period ?? 0);
+    gap = Infinity;
+    for (let k = 0; k < 120; k++) gap = Math.min(gap, gapAt(o, (period * k) / 120));
+    known.set(o.edge, gap);
+  }
+  return gap;
 }
 
 /** How wide an obstacle's gap is at Run `time`. */
