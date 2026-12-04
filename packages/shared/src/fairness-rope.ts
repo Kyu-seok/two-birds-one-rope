@@ -35,10 +35,10 @@ export type RopeMove = Swing | Haul;
 const piece = (name: string): Piece => PIECES.find((p) => p.name === name)!;
 const pit = OPENING.ground.find((s) => s.height < -1)!;
 
-/** The stretches that take the Rope: the rope swing, and the Opening's pit. */
+/** The stretches that take the Rope: the rope swing, and the Opening's pit (to the Opening's end). */
 export const ROPE_CHECKS: readonly PieceCheck[] = [
   { name: "rope swing", piece: piece("rope swing") },
-  { name: "opening pit", piece: OPENING, from: pit.from - 3, to: pit.to + 1 },
+  { name: "opening pit", piece: OPENING, from: pit.from - 3, to: OPENING.length },
 ];
 
 export function isRopeMove(move: Move | undefined): move is RopeMove {

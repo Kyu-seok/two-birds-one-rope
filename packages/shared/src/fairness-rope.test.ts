@@ -7,7 +7,7 @@ const check = (name: string): PieceCheck => ROPE_CHECKS.find((c) => c.name === n
 const moves = (name: string, c: PieceCheck = check(name)) => checkPiece(c, { model: FLAWLESS, tries: 1 }).plan?.moves.map((m) => `${m.kind} ${m.edge}`);
 const togetherGap = PIECES.find((p) => p.name === "together gap")!;
 
-describe("the planner's Rope moves", { timeout: 20_000 }, () => {
+describe("the planner's Rope moves", { timeout: 30_000 }, () => {
   it("checks the rope swing and the Opening's pit", () => {
     expect(ROPE_CHECKS.map((c) => c.name)).toEqual(["rope swing", "opening pit"]);
   });

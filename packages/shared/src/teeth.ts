@@ -1,5 +1,5 @@
 import type { Piece } from "./course.ts";
-import type { Failure, HumanModel, Plan } from "./fairness.ts";
+import type { Failure, HumanModel, Move, Plan } from "./fairness.ts";
 import { RANGE_WIDTH_DB } from "./loudness.ts";
 import { PHYSICS } from "./physics.ts";
 
@@ -54,10 +54,11 @@ const TOO_SOFT_DB = 6;
  * The careful plan and Human Model with one carelessness added. Each works on any kind of move:
  * - full voice: every jump-level Thrust a move aims at becomes 1;
  * - too soft: every jump-level Thrust is aimed `TOO_SOFT_DB` lower;
- * - ignoring timing: every move of a waiting kind is dropped;
+ * - ignoring timing: every move of a waiting kind is dropped; on crumbling ground, the pair lingers
+ *   on each crumbling platform longer than it holds before hopping off it;
  * - one Bird alone: one Bird sets off and makes its moves without waiting, while its partner hangs back.
  */
-export function careless(carelessness: Carelessness, plan: Plan, model: HumanModel): { plan: Plan; model: HumanModel } {
+export function careless(carelessness: Carelessness, plan: Plan, model: HumanModel, piece: Piece): { plan: Plan; model: HumanModel } {
   const aim = (to: (thrust: number) => number): Plan => ({
     moves: plan.moves.map((m) => ("thrust" in m && typeof m.thrust === "number" && m.thrust >= PHYSICS.jumpThreshold ? { ...m, thrust: to(m.thrust) } : m)),
   });
@@ -67,7 +68,7 @@ export function careless(carelessness: Carelessness, plan: Plan, model: HumanMod
     case "too soft":
       return { plan: aim((t) => Math.max(0, t - TOO_SOFT_DB / RANGE_WIDTH_DB)), model };
     case "ignoring timing":
-      return { plan: { moves: plan.moves.filter((m) => !WAITING_KINDS.has(m.kind)).map(withoutWait) }, model };
+      return { plan: { moves: plan.moves.filter((m) => !WAITING_KINDS.has(m.kind)).map(withoutWait).map((m) => lingering(piece, m)) }, model };
     case "one Bird alone":
       return { plan, model: { ...model, hangsBackSeconds: HANG_BACK_SECONDS } };
   }
@@ -79,6 +80,15 @@ function withoutWait<M extends object>(m: M): M {
   const { wait: _, ...rest } = m;
   return rest as M;
 }
+
+/** A hop off a crumbling platform, made after lingering on it longer than it holds. */
+function lingering(piece: Piece, m: Move): Move {
+  const on = piece.ground.find((s) => s.crumble && Math.abs(s.to - m.edge) < 1e-9);
+  return m.kind === "hop" && on?.crumble ? { ...m, linger: on.crumble.holdSeconds + LINGER_MORE } : m;
+}
+
+/** How much longer than a crumbling platform holds a lingering pair stays on it (s). */
+const LINGER_MORE = 0.5;
 
 /** Move kinds that only wait for the right moment; ignoring timing skips them. */
 const WAITING_KINDS: ReadonlySet<string> = new Set(["wait"]);
@@ -98,7 +108,7 @@ export function teethFor(
 ): Teeth | null {
   const carelessness = carelessnessOf(piece);
   if (!carelessness) return null;
-  const pair = careless(carelessness, plan, model);
+  const pair = careless(carelessness, plan, model, piece);
   const { rate, tries, failures } = play(pair.plan, pair.model);
   return { carelessness, rate: 1 - rate, tries, failures };
 }

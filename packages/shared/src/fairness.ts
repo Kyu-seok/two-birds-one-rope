@@ -2,12 +2,12 @@ import { BIRDS, partnerOf, type Bird, type PerBird } from "./bird.ts";
 import { PIECES, fixedCourse, seededRandom, type Course, type Piece, type Tier } from "./course.ts";
 import { RANGE_WIDTH_DB } from "./loudness.ts";
 import { TICK_HZ } from "./messages.ts";
-import { OPENING } from "./opening.ts";
-import { PHYSICS, initialWorld, stepWorld, type WorldState } from "./physics.ts";
+import { OPENING, OPENING_START } from "./opening.ts";
+import { PHYSICS, inLedgeGrace, initialWorld, stepWorld, type WorldState } from "./physics.ts";
 import { edgeAt, planShapes, waitOver, type PlanShape, type Wait } from "./planner.ts";
 import { isBlowing } from "./hazards.ts";
 import { teethFor, type Teeth } from "./teeth.ts";
-import { isRopeMove, ropePlans, ropeState, ropeVoice, type RopeMove, type RopeState } from "./fairness-rope.ts";
+import { ROPE_CHECKS, isRopeMove, ropePlans, ropeState, ropeVoice, type RopeMove, type RopeState } from "./fairness-rope.ts";
 
 /**
  * Checking Pieces with Human Models (ADR 0009): a Piece is played many times by pairs of simulated
@@ -77,6 +77,31 @@ export const PIECE_CHECKS: readonly PieceCheck[] = [
   CEILING_CHECKS[3]!,
 ];
 
+const openingPit = ROPE_CHECKS.find((c) => c.name === "opening pit")!;
+
+/**
+ * The whole Opening, as consecutive stretches from the start line to its end: no one aimed Thrust
+ * crosses it all (the roof's dip takes the Rope, the together gap a near-full jump), so each
+ * stretch gets its own plan. The roof and the pit are the stretches checked on their own above.
+ */
+export const OPENING_CHECKS: readonly PieceCheck[] = [
+  // The Birds set off from the start line, as in a Run (a check starts them 3 m before its `from`).
+  { name: "opening hop", piece: OPENING, from: OPENING_START + 3, to: CEILING_CHECKS[1]!.from },
+  CEILING_CHECKS[1]!,
+  { name: "opening together gap", piece: OPENING, from: CEILING_CHECKS[1]!.to, to: openingPit.from },
+  openingPit,
+];
+
+/**
+ * The whole Opening checked stretch by stretch with `checkPiece`: a careful pair crosses it only
+ * if it crosses every stretch, so its Fair is the product of theirs (a stretch no plan crosses
+ * counts 0). A stretch already in `checked` (with the same options) isn't checked again.
+ */
+export function checkOpening(options: CheckOptions = {}, checked: readonly CheckResult[] = []): { fair: number; stretches: CheckResult[] } {
+  const stretches = OPENING_CHECKS.map((c) => checked.find((r) => r.name === c.name) ?? checkPiece(c, options));
+  return { fair: stretches.reduce((fair, r) => fair * r.fair.rate, 1), stretches };
+}
+
 /**
  * One macro-action of a plan. A hop: both Birds walk to `edge` and go quiet there; once both are
  * there, they hop it together, each aiming its voice's peak at `thrust`.
@@ -91,6 +116,8 @@ export interface Hop {
   inStep?: boolean;
   /** Also wait at the edge for this before hopping. */
   wait?: Wait;
+  /** Teeth's lingering: once both are ready to hop, stay this much longer first (s). */
+  linger?: number;
 }
 
 /** What a pair of players sets out to do, move by move, in the Piece's meters. */
@@ -237,6 +264,8 @@ const WALK = 0.35;
 const STOP = 0.45;
 /** How far ahead of its partner a player walks on. */
 const KEEP_CLOSE = 3;
+/** The longest walk to a Piece's first edge (m): the time a try is given covers walking this far. */
+const RUN_UP = 9;
 /** A pair that hasn't moved for this long (s) is stuck. */
 const STUCK_SECONDS = 2;
 /** Ticks a hop's voice holds its peak before falling silent: a short "hup!". */
@@ -290,7 +319,9 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
   /** Whether a player stands waiting for the calm or the platform this tick: that isn't stuck. */
   let waiting = false;
   const waits = plan.moves.filter((m) => isRopeMove(m) || m.wait).length + (check.piece.gusts?.length ? 1 : 0);
-  const seconds = 8 + 3 * plan.moves.length + 6 * waits;
+  // A longer walk to the first edge than any Piece has (the Opening's, from the start line) takes longer.
+  const runUp = (plan.moves[0]?.edge ?? to) - history[0]!.birds.pink.x;
+  const seconds = 8 + 3 * plan.moves.length + 6 * waits + Math.max(0, runUp - RUN_UP) / PHYSICS.walkSpeedMin;
 
   for (let i = 1; i <= seconds * TICK_HZ; i++) {
     waiting = false;
@@ -313,8 +344,9 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
         bonked[bird] = true;
       }
     }
-    // On the Rope a Bird drops below ground level by design: only both falling fails it.
-    const dropped = BIRDS.find((bird) => w.birds[bird].y < 0 && !isRopeMove(plan.moves[players[bird].move]));
+    // On the Rope a Bird drops below ground level by design: only both falling fails it. Just off
+    // a ledge, it can still jump.
+    const dropped = BIRDS.find((bird) => w.birds[bird].y < 0 && !inLedgeGrace(w.birds[bird]) && !isRopeMove(plan.moves[players[bird].move]));
     if (dropped) return bonked[dropped] ? "bonk" : whyDropped(check.piece, w, dropped, tookOff[dropped], blown[dropped], held[dropped]);
     if (w.fallen) return "short";
     if (BIRDS.every((bird) => w.birds[bird].grounded && w.birds[bird].x > to)) return "crossed";
@@ -383,7 +415,8 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
         : partner.grounded && (ready(partner.x, m) || partner.x > edge(m)));
     const timed = waitOver(check.piece, move, seen.time);
     waiting ||= !timed;
-    if (me.goAt === null && partnerReady && ready(self.x, m) && timed) me.goAt = now + model.reactionSeconds + me.late;
+    if (me.goAt === null && partnerReady && ready(self.x, m) && timed) me.goAt = now + model.reactionSeconds + me.late + (move.linger ?? 0);
+    waiting ||= me.goAt !== null && now + 1e-9 < me.goAt;
     if (me.goAt === null || now + 1e-9 < me.goAt) return 0;
     me.hupFrom = i;
     return voice(bird, i);

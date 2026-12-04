@@ -10,6 +10,9 @@ import type { Piece, Span } from "./course.ts";
  */
 const BEHIND = 30;
 
+/** Where the Birds stand at the start of a Run, in the Opening Piece's own meters. */
+export const OPENING_START = BEHIND;
+
 /** A short on-screen hint for one teaching step, drawn at `at` meters along the Opening Piece. */
 export interface Hint {
   at: number;

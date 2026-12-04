@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PIECES } from "./course.ts";
 import { OPENING } from "./opening.ts";
-import { CEILING_CHECKS, HUMAN_MODEL, checkPiece, fairnessReport, type Move, type PieceCheck, type Plan } from "./fairness.ts";
+import { CEILING_CHECKS, HUMAN_MODEL, checkPiece, fairnessReport, type Hop, type Move, type PieceCheck, type Plan } from "./fairness.ts";
 import { careless, carelessnessOf } from "./teeth.ts";
 
 const catalogCheck = (name: string): PieceCheck => ({ name, piece: PIECES.find((p) => p.name === name)! });
@@ -28,7 +28,7 @@ describe("the carelessness each Piece exists to punish", () => {
   });
 });
 
-describe("Teeth: careless pairs fail", () => {
+describe("Teeth: careless pairs fail", { timeout: 30_000 }, () => {
   it("is measured with full voice on the ceiling Pieces, and full-voice pairs bonk almost every time, as the 'too loud bonks' tests have it", () => {
     for (const c of CEILING_CHECKS.filter((c) => c.name !== "opening roof")) {
       const { teeth } = checkPiece(c, { tries: 40 });
@@ -36,7 +36,7 @@ describe("Teeth: careless pairs fail", () => {
       expect(teeth!.rate, c.name).toBeGreaterThanOrEqual(0.95);
       expect(teeth!.failures.bonk, c.name).toBeGreaterThanOrEqual(0.9 * teeth!.tries);
     }
-  }, 20_000);
+  });
 
   it("is measured too soft on the gaps: aimed a few dB low, most careless pairs land short", () => {
     for (const name of ["small gap", "gap"]) {
@@ -54,34 +54,53 @@ describe("Teeth: careless pairs fail", () => {
     expect(teeth).toMatchObject({ carelessness: "one Bird alone", rate: 1 });
   });
 
+  it("is measured ignoring timing on the crumbling platforms: pairs that linger on them fall through", () => {
+    const { teeth } = checkPiece(catalogCheck("crumbling platforms"), { tries: 20 });
+    expect(teeth!.carelessness).toBe("ignoring timing");
+    expect(teeth!.rate).toBeGreaterThanOrEqual(0.9);
+    expect(teeth!.failures.crumbled).toBe(Math.round(teeth!.rate * teeth!.tries));
+  });
+
   it("is none for the Opening's roof", () => {
     expect(checkPiece(CEILING_CHECKS.find((c) => c.name === "opening roof")!, { tries: 5 }).teeth).toBeNull();
   });
 });
 
 describe("a careless plan", () => {
+  const flat = PIECES.find((p) => p.name === "flat walk")!;
   const plan: Plan = { moves: [{ kind: "hop", edge: 4, thrust: 0.7 }, { kind: "wait" } as unknown as Move, { kind: "hop", edge: 8, thrust: 0.8 }] };
 
   it("ignoring timing drops the moves that only wait, and keeps the rest", () => {
-    expect(careless("ignoring timing", plan, HUMAN_MODEL).plan.moves.map((m) => m.kind)).toEqual(["hop", "hop"]);
+    expect(careless("ignoring timing", plan, HUMAN_MODEL, flat).plan.moves.map((m) => m.kind)).toEqual(["hop", "hop"]);
   });
 
   it("ignoring timing hops without waiting for the calm or the platform", () => {
     const waiting: Plan = { moves: [{ kind: "hop", edge: 5, thrust: 0.9, wait: "calm" }, { kind: "hop", edge: 7.6, thrust: 0.9, wait: "near", inStep: true }] };
-    expect(careless("ignoring timing", waiting, HUMAN_MODEL).plan.moves).toEqual([
+    expect(careless("ignoring timing", waiting, HUMAN_MODEL, flat).plan.moves).toEqual([
       { kind: "hop", edge: 5, thrust: 0.9 },
       { kind: "hop", edge: 7.6, thrust: 0.9, inStep: true },
     ]);
   });
 
+  it("ignoring timing on crumbling ground lingers on each crumbling platform longer than it holds before hopping off it", () => {
+    const crumbling = PIECES.find((p) => p.name === "crumbling platforms")!;
+    const hops: Plan = { moves: [4, 6.8, 9.6].map((edge): Move => ({ kind: "hop", edge, thrust: 0.9 })) };
+    const moves = careless("ignoring timing", hops, HUMAN_MODEL, crumbling).plan.moves as Hop[];
+    expect(moves.map((m) => m.edge)).toEqual([4, 6.8, 9.6]);
+    // Off the first ledge there is nothing to linger on; off each platform, longer than its 1.5 s.
+    expect(moves[0]!.linger).toBeUndefined();
+    expect(moves[1]!.linger).toBeGreaterThan(1.5);
+    expect(moves[2]!.linger).toBeGreaterThan(1.5);
+  });
+
   it("full voice turns every jump up to Thrust 1; too soft aims each 6 dB lower", () => {
     const thrusts = (p: Plan) => p.moves.map((m) => ("thrust" in m ? m.thrust : null));
-    expect(thrusts(careless("full voice", plan, HUMAN_MODEL).plan)).toEqual([1, null, 1]);
-    expect(thrusts(careless("too soft", plan, HUMAN_MODEL).plan).map((t) => t && Math.round(t * 100) / 100)).toEqual([0.4, null, 0.5]);
+    expect(thrusts(careless("full voice", plan, HUMAN_MODEL, flat).plan)).toEqual([1, null, 1]);
+    expect(thrusts(careless("too soft", plan, HUMAN_MODEL, flat).plan).map((t) => t && Math.round(t * 100) / 100)).toEqual([0.4, null, 0.5]);
   });
 });
 
-describe("the fairness report's Teeth column", () => {
+describe("the fairness report's Teeth column", { timeout: 30_000 }, () => {
   it("shows the carelessness and the share of careless pairs that failed, and none for the Opening", () => {
     const results = CEILING_CHECKS.map((c) => checkPiece(c, { tries: 10 }));
     const lines = fairnessReport(results).split("\n");

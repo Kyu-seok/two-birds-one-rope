@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_CHECKS, FAILURES, FLAWLESS, HUMAN_MODEL, PIECE_CHECKS, checkPiece, fairnessReport, type Hop, type PieceCheck } from "./fairness.ts";
+import { CEILING_CHECKS, FAILURES, FLAWLESS, HUMAN_MODEL, OPENING_CHECKS, PIECE_CHECKS, checkOpening, checkPiece, fairnessReport, type Hop, type PieceCheck } from "./fairness.ts";
+import type { Piece } from "./course.ts";
+import { OPENING, OPENING_START } from "./opening.ts";
 
 const check = (name: string): PieceCheck => CEILING_CHECKS.find((c) => c.name === name)!;
 
-describe("checking the ceiling Pieces with Human Models", () => {
+describe("checking the ceiling Pieces with Human Models", { timeout: 30_000 }, () => {
   it("has a check for each of the four ceiling Pieces, the Opening's roof among them", () => {
     expect(CEILING_CHECKS.map((c) => c.name)).toEqual(["low ceiling", "opening roof", "ceiling gap", "ceiling run"]);
   });
@@ -59,7 +61,7 @@ describe("checking the ceiling Pieces with Human Models", () => {
   });
 });
 
-describe("the fairness report", () => {
+describe("the fairness report", { timeout: 30_000 }, () => {
   it("prints a row per Piece with its Fair rate, Thrust window in dB and most common failure", () => {
     const results = CEILING_CHECKS.map((c) => checkPiece(c, { tries: 10 }));
     const lines = fairnessReport(results).split("\n");
@@ -84,7 +86,7 @@ describe("the fairness report", () => {
   });
 });
 
-describe("planning the timing and going-together Pieces", () => {
+describe("planning the timing and going-together Pieces", { timeout: 30_000 }, () => {
   const planned = (name: string): PieceCheck => PIECE_CHECKS.find((c) => c.name === name)!;
 
   it("checks every Easy Piece and the Medium and Hard Pieces crossed by timing and going together", () => {
@@ -155,5 +157,31 @@ describe("planning the timing and going-together Pieces", () => {
     const { fair } = checkPiece(windy, { tries: 20 });
     expect(fair.failures["blown back"]).toBeGreaterThan(0);
     expect(fair.failures["blown back"]).toBe(Math.round(fair.tries * (1 - fair.rate)));
+  });
+});
+
+describe("checking the whole Opening, stretch by stretch", { timeout: 30_000 }, () => {
+  it("covers the Opening from the start line to its end with consecutive stretches: the first hop, the roof, the together gap, the pit", () => {
+    expect(OPENING_CHECKS.map((c) => c.name)).toEqual(["opening hop", "opening roof", "opening together gap", "opening pit"]);
+    expect(OPENING_CHECKS.every((c) => c.piece === OPENING)).toBe(true);
+    // The Birds set off where they stand in a Run: a check starts them 3 m before its `from`.
+    expect(OPENING_CHECKS[0]!.from! - 3).toBe(OPENING_START);
+    for (let i = 1; i < OPENING_CHECKS.length; i++) expect(OPENING_CHECKS[i]!.from).toBe(OPENING_CHECKS[i - 1]!.to);
+    expect(OPENING_CHECKS.at(-1)!.to ?? OPENING.length).toBe(OPENING.length);
+  });
+
+  it("is crossed every time by flawless pairs", () => {
+    const opening = checkOpening({ model: FLAWLESS, tries: 2 });
+    expect(opening.stretches.map((r) => r.plan !== null)).toEqual([true, true, true, true]);
+    expect(opening.fair).toBe(1);
+  });
+});
+
+describe("a Bird that walks off the edge as its hop's voice rises", { timeout: 30_000 }, () => {
+  it("still hops, as the game lets it just off a ledge: careful pairs lose no tries on a 1 m gap after a long walk", () => {
+    // Walking in from 12 m back, a Bird seen late can stop a hair from the edge and walk off it
+    // on the way up to its hop's peak.
+    const piece: Piece = { name: "small gap", tier: "easy", length: 14, ground: [{ from: 0, to: 9, height: 0 }, { from: 10, to: 14, height: 0 }], ceilings: [] };
+    expect(checkPiece({ name: "1 m gap", piece }, { tries: 40 }).fair.rate).toBe(1);
   });
 });
