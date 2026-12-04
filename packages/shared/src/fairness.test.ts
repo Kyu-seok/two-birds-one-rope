@@ -10,7 +10,7 @@ import type { Piece } from "./course.ts";
 const CEILING_CHECKS = ["low ceiling", "opening roof", "ceiling gap", "ceiling run"].map(findCheck);
 const check = findCheck;
 
-describe("checking the ceiling Pieces with Human Models", { timeout: 30_000 }, () => {
+describe("checking the ceiling Pieces with Human Models", () => {
   it("finds a plan that crosses every ceiling Piece every time when the Human Models have no flaws", () => {
     for (const c of CEILING_CHECKS) {
       const result = checkPiece(c, { model: FLAWLESS, tries: 5 });
@@ -73,7 +73,7 @@ describe("checking the ceiling Pieces with Human Models", { timeout: 30_000 }, (
   });
 });
 
-describe("the fairness report", { timeout: 30_000 }, () => {
+describe("the fairness report", () => {
   it("prints a row per Piece with its Fair rate, Thrust window in dB and most common failure", () => {
     const results = CEILING_CHECKS.map((c) => checkPiece(c, { tries: 10 }));
     const lines = fairnessReport(results).split("\n");
@@ -98,7 +98,7 @@ describe("the fairness report", { timeout: 30_000 }, () => {
   });
 });
 
-describe("planning the timing and going-together Pieces", { timeout: 30_000 }, () => {
+describe("planning the timing and going-together Pieces", () => {
   const planned = findCheck;
   // Every Piece crossed by hops: all but the rope swing (see fairness-rope.test.ts).
   const hopped = ["flat walk", "small gap", "gap", "steps", "step", "low ceiling", "opening roof", "together gap", "crumbling platforms", "ceiling gap", "moving platform", "gusts", "narrow pillars", "ceiling run"];
@@ -170,7 +170,7 @@ describe("planning the timing and going-together Pieces", { timeout: 30_000 }, (
   });
 });
 
-describe("a Bird that walks off the edge as its hop's voice rises", { timeout: 30_000 }, () => {
+describe("a Bird that walks off the edge as its hop's voice rises", () => {
   it("still hops, as a Run lets it just off a ledge: careful pairs lose no tries on a 1 m gap after a long walk", () => {
     // Walking in from 12 m back, a Bird seen late can stop a hair from the edge and walk off it
     // on the way up to its hop's peak.

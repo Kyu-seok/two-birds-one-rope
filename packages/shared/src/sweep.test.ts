@@ -46,7 +46,7 @@ const ceilingRun: PieceCheck = findCheck("ceiling run");
 // The low ceiling (Easy: Fair at least 80%, Teeth at least 50%) at its own 1.8 m, and higher.
 const lowCeiling = sweep(findCheck("low ceiling"), "ceiling", { values: [1.8, 2.4, 2.6], tries: 20 });
 
-describe("sweeping one setting", { timeout: 30_000 }, () => {
+describe("sweeping one setting", () => {
   it("checks the Piece at each value, with Fair and Teeth for each: a higher ceiling is fairer, until it loses its Teeth", () => {
     expect(lowCeiling.rows.map((r) => r.value)).toEqual([1.8, 2.4, 2.6]);
     const [now, higher, highest] = lowCeiling.rows.map((r) => r.result);

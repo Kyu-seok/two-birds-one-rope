@@ -34,7 +34,7 @@ describe("the carelessness each Piece exists to punish", () => {
   });
 });
 
-describe("Teeth: careless pairs fail", { timeout: 30_000 }, () => {
+describe("Teeth: careless pairs fail", () => {
   it("is measured too loud on the ceiling Pieces, and too-loud pairs bonk almost every time, as the 'too loud bonks' tests have it", () => {
     for (const c of CEILING_CHECKS.filter((c) => c.name !== "opening roof")) {
       const { teeth } = checkPiece(c, { tries: 40 });
@@ -103,7 +103,7 @@ describe("a careless plan", () => {
   });
 });
 
-describe("the fairness report's Teeth column", { timeout: 30_000 }, () => {
+describe("the fairness report's Teeth column", () => {
   it("shows the carelessness and the share of careless pairs that failed, and none for the Opening", () => {
     const results = CEILING_CHECKS.map((c) => checkPiece(c, { tries: 10 }));
     const lines = fairnessReport(results).split("\n");

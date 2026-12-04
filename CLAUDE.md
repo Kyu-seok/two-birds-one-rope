@@ -6,6 +6,8 @@
 
 `npm run smoke` is the one command for a live check: it starts the real server on a free port with a throwaway score database, has two scripted bots play in one Room, prints a timeline of Run phases, Distance and Run End, and shuts it all down (also on error or Ctrl-C). It exits 0 if a Run got going. Options: `--thrust 0.7`, `--seconds 15`, `--drop pink@5` (that Bird drops at 5 s and rejoins with the same Browser ID 3 s later). The first Run plays the Opening (Distance 0 m); the bots then name a Team, so later Runs count Distance on the random Pieces.
 
+Changing a Piece or `PHYSICS`: `npm run fairness` (add `-- "<piece>" --vary <setting>` to sweep one setting); a fix proves itself by coming off `KNOWN_FAILURES` in `piece-gate.test.ts`. Why: ADR 0009.
+
 To play by hand, `npm run dev` starts the server and client. With no mic or keyboard:
 
 - `npm run bot -- [ROOMCODE] --thrust 0.4 --seconds 10` plays one Bird at a fixed Thrust and prints the state each second. It presses Ready, and Again after each Run, by itself (interactively, `r` does). Without a Room Code it creates a Room and prints its link. A walking Thrust stalls at the first step; 0.7 hops along.

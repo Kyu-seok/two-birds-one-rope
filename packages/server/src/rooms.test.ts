@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialWorld, type ServerMessage } from "@tbob/shared";
+import { initialWorld } from "@tbob/shared";
 import { FakeConnection, runningRoom, setup } from "./testing.ts";
 
 describe("RoomRegistry", () => {
@@ -136,7 +136,7 @@ describe("RoomRegistry", () => {
     const code = rooms.createRoom();
     const [a, b, c] = [new FakeConnection(), new FakeConnection(), new FakeConnection()];
     const pink = rooms.connect(code, a)!;
-    const blue = rooms.connect(code, b)!;
+    rooms.connect(code, b);
 
     scheduler.fire();
     expect(b.last("state")!.calibrated).toEqual({ pink: false, blue: false });

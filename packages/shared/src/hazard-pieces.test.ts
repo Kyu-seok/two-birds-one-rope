@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BIRDS, partnerOf, type Bird } from "./bird.ts";
-import { PIECES, TIERS, courseOf, fixedCourse, randomCourse, type Course, type Piece } from "./course.ts";
+import { BIRDS, partnerOf } from "./bird.ts";
+import { PIECES, courseOf, fixedCourse, randomCourse, type Course, type Piece } from "./course.ts";
 import { HARD_PIECES, MEDIUM_PIECES } from "./hazard-pieces.ts";
 import { isBlowing, motionOffset } from "./hazards.ts";
 import { TICK_HZ } from "./messages.ts";

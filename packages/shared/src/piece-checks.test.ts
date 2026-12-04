@@ -41,7 +41,7 @@ describe("the checks the report makes", () => {
   });
 });
 
-describe("the whole Opening, checked stretch by stretch", { timeout: 30_000 }, () => {
+describe("the whole Opening, checked stretch by stretch", () => {
   it("is Fair only as often as every stretch is crossed in turn: the product of theirs", () => {
     const whole = checkPiece(findCheck("opening"), { model: FLAWLESS, tries: 2 });
     expect(whole.stretches!.map((r) => r.name)).toEqual(["opening hop", "opening roof", "opening together gap", "opening pit"]);
@@ -51,7 +51,7 @@ describe("the whole Opening, checked stretch by stretch", { timeout: 30_000 }, (
   });
 });
 
-describe("the Opening's roof, hopped only", { timeout: 30_000 }, () => {
+describe("the Opening's roof, hopped only", () => {
   it("is checked with hops alone, never by dropping into the dip and climbing out", () => {
     const { plan } = checkPiece(findCheck("opening roof (hop only)"), { model: FLAWLESS, tries: 1 });
     expect(plan!.moves.map((m) => m.kind)).toEqual(["hop"]);

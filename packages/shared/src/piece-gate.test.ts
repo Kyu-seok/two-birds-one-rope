@@ -59,7 +59,7 @@ function gate(piece: string, which: Gate, rate: number, threshold: number) {
   else expect(passes, `${piece} ${isNot}: ${what} ${pct(rate)}, needs ${pct(threshold)}`).toBe(true);
 }
 
-describe("the CI gate: every Piece Fair and with Teeth for its Tier", { timeout: 60_000 }, () => {
+describe("the CI gate: every Piece Fair and with Teeth for its Tier", () => {
   for (const check of GATED_CHECKS) {
     const thresholds = thresholdsFor(check.piece);
     // The whole Opening is crossed only if every stretch of it is.

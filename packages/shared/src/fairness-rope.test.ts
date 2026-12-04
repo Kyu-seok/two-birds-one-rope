@@ -12,7 +12,7 @@ const check = findCheck;
 const moves = (name: string, c: PieceCheck = check(name)) => checkPiece(c, { model: FLAWLESS, tries: 1 }).plan?.moves.map((m) => `${m.kind} ${m.edge}`);
 const togetherGap = PIECES.find((p) => p.name === "together gap")!;
 
-describe("the planner's Rope moves", { timeout: 30_000 }, () => {
+describe("the planner's Rope moves", () => {
   it("crosses the rope swing with a plan it found itself: hop up the steps, anchor and swing, then haul", () => {
     const { plan, fair } = checkPiece(check("rope swing"), { model: FLAWLESS, tries: 3 });
     expect(plan!.moves.map((m) => `${m.kind} ${m.edge}`)).toEqual(["hop 3", "hop 5", "hop 7", "swing 11", "haul 11"]);
