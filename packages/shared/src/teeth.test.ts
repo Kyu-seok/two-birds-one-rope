@@ -1,0 +1,87 @@
+import { describe, expect, it } from "vitest";
+import { PIECES } from "./course.ts";
+import { OPENING } from "./opening.ts";
+import { CEILING_CHECKS, HUMAN_MODEL, checkPiece, fairnessReport, type Move, type PieceCheck, type Plan } from "./fairness.ts";
+import { careless, carelessnessOf } from "./teeth.ts";
+
+const catalogCheck = (name: string): PieceCheck => ({ name, piece: PIECES.find((p) => p.name === name)! });
+
+describe("the carelessness each Piece exists to punish", () => {
+  it("is named for every Piece in the catalog", () => {
+    for (const p of PIECES) expect(() => carelessnessOf(p), p.name).not.toThrow();
+  });
+
+  it("matches the spec: full voice under ceilings and on the pillars, too soft on the gaps, ignoring timing on the timed hazards, one Bird alone where the pair must go together", () => {
+    const named = (name: string) => carelessnessOf(PIECES.find((p) => p.name === name)!);
+    expect(["low ceiling", "ceiling gap", "ceiling run", "narrow pillars"].map(named)).toEqual(Array(4).fill("full voice"));
+    expect(["small gap", "gap"].map(named)).toEqual(["too soft", "too soft"]);
+    expect(["crumbling platforms", "moving platform", "gusts"].map(named)).toEqual(Array(3).fill("ignoring timing"));
+    expect(["together gap", "rope swing"].map(named)).toEqual(["one Bird alone", "one Bird alone"]);
+  });
+
+  it("is none for the Opening: it teaches, it shouldn't punish", () => {
+    expect(carelessnessOf(OPENING)).toBeNull();
+  });
+
+  it("is an error for a Piece that doesn't name one", () => {
+    expect(() => carelessnessOf({ name: "new piece", tier: "easy", length: 5, ground: [], ceilings: [] })).toThrow(/new piece/);
+  });
+});
+
+describe("Teeth: careless pairs fail", () => {
+  it("is measured with full voice on the ceiling Pieces, and full-voice pairs bonk almost every time, as the 'too loud bonks' tests have it", () => {
+    for (const c of CEILING_CHECKS.filter((c) => c.name !== "opening roof")) {
+      const { teeth } = checkPiece(c, { tries: 40 });
+      expect(teeth!.carelessness, c.name).toBe("full voice");
+      expect(teeth!.rate, c.name).toBeGreaterThanOrEqual(0.95);
+      expect(teeth!.failures.bonk, c.name).toBeGreaterThanOrEqual(0.9 * teeth!.tries);
+    }
+  });
+
+  it("is measured too soft on the gaps: aimed a few dB low, most careless pairs land short", () => {
+    for (const name of ["small gap", "gap"]) {
+      const { fair, teeth } = checkPiece(catalogCheck(name), { tries: 40 });
+      expect(fair.rate, name).toBe(1);
+      expect(teeth!.carelessness, name).toBe("too soft");
+      expect(teeth!.rate, name).toBeGreaterThan(0.5);
+      expect(teeth!.failures.short, name).toBe(Math.round(teeth!.rate * teeth!.tries));
+    }
+  });
+
+  it("is measured with one Bird alone on the together gap: the Rope holds back a Bird that goes while its partner hangs back", () => {
+    const { fair, teeth } = checkPiece(catalogCheck("together gap"), { tries: 40 });
+    expect(fair.rate).toBeGreaterThan(0.9);
+    expect(teeth).toMatchObject({ carelessness: "one Bird alone", rate: 1 });
+  });
+
+  it("is none for the Opening's roof", () => {
+    expect(checkPiece(CEILING_CHECKS.find((c) => c.name === "opening roof")!, { tries: 5 }).teeth).toBeNull();
+  });
+});
+
+describe("a careless plan", () => {
+  const plan: Plan = { moves: [{ kind: "hop", edge: 4, thrust: 0.7 }, { kind: "wait" } as unknown as Move, { kind: "hop", edge: 8, thrust: 0.8 }] };
+
+  it("ignoring timing drops the moves that only wait, and keeps the rest", () => {
+    expect(careless("ignoring timing", plan, HUMAN_MODEL).plan.moves.map((m) => m.kind)).toEqual(["hop", "hop"]);
+  });
+
+  it("full voice turns every jump up to Thrust 1; too soft aims each 6 dB lower", () => {
+    const thrusts = (p: Plan) => p.moves.map((m) => ("thrust" in m ? m.thrust : null));
+    expect(thrusts(careless("full voice", plan, HUMAN_MODEL).plan)).toEqual([1, null, 1]);
+    expect(thrusts(careless("too soft", plan, HUMAN_MODEL).plan).map((t) => t && Math.round(t * 100) / 100)).toEqual([0.4, null, 0.5]);
+  });
+});
+
+describe("the fairness report's Teeth column", () => {
+  it("shows the carelessness and the share of careless pairs that failed, and none for the Opening", () => {
+    const results = CEILING_CHECKS.map((c) => checkPiece(c, { tries: 10 }));
+    const lines = fairnessReport(results).split("\n");
+    expect(lines[0]).toMatch(/Fair\s+Teeth/);
+    for (const r of results) {
+      const row = lines.find((l) => l.startsWith(r.name))!;
+      if (r.teeth) expect(row, r.name).toContain(`${Math.round(r.teeth.rate * 100)}% ${r.teeth.carelessness}`);
+      else expect(row, r.name).toMatch(/%\s+none\s/);
+    }
+  });
+});

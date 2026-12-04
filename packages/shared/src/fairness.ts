@@ -4,6 +4,7 @@ import { RANGE_WIDTH_DB } from "./loudness.ts";
 import { TICK_HZ } from "./messages.ts";
 import { OPENING } from "./opening.ts";
 import { PHYSICS, initialWorld, stepWorld, type WorldState } from "./physics.ts";
+import { teethFor, type Teeth } from "./teeth.ts";
 
 /**
  * Checking Pieces with Human Models (ADR 0009): a Piece is played many times by pairs of simulated
@@ -26,6 +27,8 @@ export interface HumanModel {
   reactionSeconds: number;
   /** In a move made together, one partner starts up to this much after the other. Drawn per try (s). */
   outOfStepSeconds: number;
+  /** Teeth's "one Bird alone": the partner out of step stays quiet this long (s), and nobody waits for a partner. */
+  hangsBackSeconds?: number;
 }
 
 export const HUMAN_MODEL: HumanModel = {
@@ -102,6 +105,8 @@ export interface CheckResult {
   thrustWindow: { from: number; to: number; db: number } | null;
   /** How careful pairs of Human Models do with the best plan. */
   fair: { rate: number; tries: number; failures: Record<Failure, number> };
+  /** How careless pairs do with it: null if the Piece punishes no carelessness, or no plan crosses it. */
+  teeth: Teeth | null;
 }
 
 /** The Thrusts a plan may aim for: from the jump threshold to full, a 0.2 dB step apart. */
@@ -117,7 +122,7 @@ export function checkPiece(check: PieceCheck, options: CheckOptions = {}): Check
   const crosses = THRUSTS.filter((t) => playTry(check, course, planFor(check, t), FLAWLESS, seededRandom(seed)) === "crossed");
   const window = widestRun(crosses);
   const result = { name: check.name, tier: check.piece.tier };
-  if (!window) return { ...result, plan: null, thrustWindow: null, fair: { rate: 0, tries: 0, failures: noFailures() } };
+  if (!window) return { ...result, plan: null, thrustWindow: null, fair: { rate: 0, tries: 0, failures: noFailures() }, teeth: null };
 
   const middle = (window.from + window.to) / 2;
   const candidates = THRUSTS.filter((t) => t >= window.from && t <= window.to).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
@@ -127,7 +132,8 @@ export function checkPiece(check: PieceCheck, options: CheckOptions = {}): Check
     const fair = monteCarlo(check, course, plan, model, tries, seed);
     if (!best || fair.rate > best.fair.rate) best = { plan, fair };
   }
-  return { ...result, plan: best!.plan, thrustWindow: { ...window, db: (window.to - window.from) * RANGE_WIDTH_DB }, fair: best!.fair };
+  const teeth = teethFor(check.piece, best!.plan, model, (plan, m) => monteCarlo(check, course, plan, m, tries, seed));
+  return { ...result, plan: best!.plan, thrustWindow: { ...window, db: (window.to - window.from) * RANGE_WIDTH_DB }, fair: best!.fair, teeth };
 }
 
 function noFailures(): Record<Failure, number> {
@@ -249,6 +255,7 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
     const me = players[bird];
     const now = history[i - 1]!.time;
     const move = plan.moves[me.move];
+    if (model.hangsBackSeconds !== undefined && bird === lateBird && now < model.hangsBackSeconds) return 0;
     if (me.hupFrom !== null && move) {
       const k = i - me.hupFrom;
       const peak = Math.min(1, Math.max(0, move.thrust + me.errorsDb[me.move]! / RANGE_WIDTH_DB));
@@ -267,7 +274,7 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
     // Quiet at the edge. Once both are seen there, hop, a reaction later.
     const partner = seen.birds[partnerOf(bird)];
     const ready = (x: number) => x >= move.edge - STOP && x < move.edge;
-    if (me.goAt === null && partner.grounded && ready(partner.x) && ready(self.x)) me.goAt = now + model.reactionSeconds + me.late;
+    if (me.goAt === null && (model.hangsBackSeconds !== undefined || (partner.grounded && ready(partner.x))) && ready(self.x)) me.goAt = now + model.reactionSeconds + me.late;
     if (me.goAt === null || now + 1e-9 < me.goAt) return 0;
     me.hupFrom = i;
     return voice(bird, i);
@@ -282,10 +289,10 @@ function shortOrOver(p: Piece, tookOff: number, x: number): Failure {
 
 /** A table of results, one row per Piece, for `npm run fairness`. */
 export function fairnessReport(results: readonly CheckResult[]): string {
-  const rows = [["Piece", "Tier", "Fair", "Aim", "Thrust window", "Most common failure"]];
+  const rows = [["Piece", "Tier", "Fair", "Teeth", "Aim", "Thrust window", "Most common failure"]];
   for (const r of results) {
     if (!r.plan || !r.thrustWindow) {
-      rows.push([r.name, r.tier, "no plan crosses it", "", "", ""]);
+      rows.push([r.name, r.tier, "no plan crosses it", "", "", "", ""]);
       continue;
     }
     const w = r.thrustWindow;
@@ -295,6 +302,7 @@ export function fairnessReport(results: readonly CheckResult[]): string {
       r.name,
       r.tier,
       `${Math.round(r.fair.rate * 100)}%`,
+      r.teeth ? `${Math.round(r.teeth.rate * 100)}% ${r.teeth.carelessness}` : "none",
       r.plan.moves[0]?.thrust.toFixed(2) ?? "",
       `${w.from.toFixed(2)}–${w.to.toFixed(2)}, ${w.db.toFixed(1)} dB`,
       common,
