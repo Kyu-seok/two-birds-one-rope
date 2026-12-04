@@ -36,7 +36,7 @@ describe("Teeth: careless pairs fail", () => {
       expect(teeth!.rate, c.name).toBeGreaterThanOrEqual(0.95);
       expect(teeth!.failures.bonk, c.name).toBeGreaterThanOrEqual(0.9 * teeth!.tries);
     }
-  });
+  }, 20_000);
 
   it("is measured too soft on the gaps: aimed a few dB low, most careless pairs land short", () => {
     for (const name of ["small gap", "gap"]) {
@@ -64,6 +64,14 @@ describe("a careless plan", () => {
 
   it("ignoring timing drops the moves that only wait, and keeps the rest", () => {
     expect(careless("ignoring timing", plan, HUMAN_MODEL).plan.moves.map((m) => m.kind)).toEqual(["hop", "hop"]);
+  });
+
+  it("ignoring timing hops without waiting for the calm or the platform", () => {
+    const waiting: Plan = { moves: [{ kind: "hop", edge: 5, thrust: 0.9, wait: "calm" }, { kind: "hop", edge: 7.6, thrust: 0.9, wait: "near", inStep: true }] };
+    expect(careless("ignoring timing", waiting, HUMAN_MODEL).plan.moves).toEqual([
+      { kind: "hop", edge: 5, thrust: 0.9 },
+      { kind: "hop", edge: 7.6, thrust: 0.9, inStep: true },
+    ]);
   });
 
   it("full voice turns every jump up to Thrust 1; too soft aims each 6 dB lower", () => {

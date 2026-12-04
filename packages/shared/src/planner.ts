@@ -1,5 +1,5 @@
 import type { Piece, Span } from "./course.ts";
-import type { Move, PieceCheck, Plan } from "./fairness.ts";
+import type { Hop, PieceCheck, Plan } from "./fairness.ts";
 import { isBlowing, motionOffset } from "./hazards.ts";
 
 /**
@@ -46,7 +46,7 @@ export function planShapes(check: PieceCheck): PlanShape[] {
   for (const inStep of [false, true]) {
     for (const wait of waits) {
       shapes.push((thrust) => ({
-        moves: obstacles.map((o): Move => ({
+        moves: obstacles.map((o): Hop => ({
           kind: "hop",
           edge: o.edge,
           thrust,
@@ -69,25 +69,25 @@ function obstaclesOf(p: Piece): Obstacle[] {
     if (b.from <= a.to + 1e-9 && b.height <= a.height) continue;
     const o: Obstacle = { edge: a.to, from: a, onto: b };
     if (a.move || b.move) o.wait = "near";
-    else if ((p.gusts ?? []).some((g) => g.push < 0 && g.from < b.from + 1 && g.to > a.to - 1)) o.wait = "calm";
+    else if ((p.gusts ?? []).some((g) => g.push < 0 && g.on < g.period && g.from < b.from + 1 && g.to > a.to - 1)) o.wait = "calm";
     obstacles.push(o);
   }
   return obstacles;
 }
 
 /** The span a move hops from. */
-function spanOf(p: Piece, move: Move): Span | undefined {
+function spanOf(p: Piece, move: { edge: number }): Span | undefined {
   return p.ground.find((s) => s.height >= 0 && s.to === move.edge);
 }
 
 /** Where a move's edge is at Run `time`: it rides along with a moving platform. */
-export function edgeAt(p: Piece, move: Move, time: number): number {
+export function edgeAt(p: Piece, move: { edge: number }, time: number): number {
   const from = spanOf(p, move);
   return move.edge + (from?.move ? motionOffset(from.move, time) : 0);
 }
 
 /** Whether what a move waits for holds at Run `time`, as a player sees it. */
-export function waitOver(p: Piece, move: Move, time: number): boolean {
+export function waitOver(p: Piece, move: Hop, time: number): boolean {
   if (move.wait === "calm") return (p.gusts ?? []).every((g) => !isBlowing(g, time) && !isBlowing(g, time + CALM_LEFT));
   if (move.wait === "near") {
     const o = obstaclesOf(p).find((x) => x.edge === move.edge)!;

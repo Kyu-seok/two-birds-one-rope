@@ -7,6 +7,7 @@ import { PHYSICS, initialWorld, stepWorld, type WorldState } from "./physics.ts"
 import { edgeAt, planShapes, waitOver, type PlanShape, type Wait } from "./planner.ts";
 import { isBlowing } from "./hazards.ts";
 import { teethFor, type Teeth } from "./teeth.ts";
+import { isRopeMove, ropePlans, ropeState, ropeVoice, type RopeMove, type RopeState } from "./fairness-rope.ts";
 
 /**
  * Checking Pieces with Human Models (ADR 0009): a Piece is played many times by pairs of simulated
@@ -80,7 +81,9 @@ export const PIECE_CHECKS: readonly PieceCheck[] = [
  * One macro-action of a plan. A hop: both Birds walk to `edge` and go quiet there; once both are
  * there, they hop it together, each aiming its voice's peak at `thrust`.
  */
-export interface Move {
+export type Move = Hop | RopeMove;
+
+export interface Hop {
   kind: "hop";
   edge: number;
   thrust: number;
@@ -160,13 +163,17 @@ export function checkPiece(check: PieceCheck, options: CheckOptions = {}): Check
   }
 
   let chosen: { shape: PlanShape; window: { from: number; to: number }; candidates: number[]; fair: CheckResult["fair"] } | undefined;
-  for (const shape of shapes) {
+  // Hopping every gap and step first, each way; then with the Rope at one of the gaps instead.
+  for (const shape of [...shapes, ...ropePlans(check.piece, shapes[0]!)]) {
+    // A Rope plan is first tried 1 dB apart: most don't cross at all, and each try of one is long.
+    if (!shapes.includes(shape) && !THRUSTS.filter((_, i) => i % 5 === 0).some((t) => crosses(shape(t)))) continue;
     const window = widestRun(THRUSTS.filter((t) => crosses(shape(t))));
     if (!window) continue;
     const middle = (window.from + window.to) / 2;
     const candidates = THRUSTS.filter((t) => t >= window.from && t <= window.to).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
     const fair = fairFor(shape(candidates[0]!));
     if (!chosen || fair.rate > chosen.fair.rate) chosen = { shape, window, candidates, fair };
+    // Nothing beats every try crossing.
     if (fair.rate === 1) break;
   }
   if (!chosen) return noPlan;
@@ -228,6 +235,10 @@ const TICK = 1 / TICK_HZ;
 const WALK = 0.35;
 /** How far short of an edge a player means to go quiet. */
 const STOP = 0.45;
+/** How far ahead of its partner a player walks on. */
+const KEEP_CLOSE = 3;
+/** A pair that hasn't moved for this long (s) is stuck. */
+const STUCK_SECONDS = 2;
 /** Ticks a hop's voice holds its peak before falling silent: a short "hup!". */
 const HOLD_TICKS = 2;
 
@@ -237,15 +248,15 @@ interface Player {
   lag: number;
   /** Extra wait before a move made together, if it is the partner out of step. */
   late: number;
-  /** How far its voice's peak misses, in dB, for each hop. */
+  /** How far its voice's peak misses, in dB, for each move. */
   errorsDb: number[];
-  /** How many hops it has made. */
-  hops: number;
+  move: number;
   /** Run time at which it starts the move it is waiting at. */
   goAt: number | null;
-  /** The tick its hop's voice started, and the move it is. */
+  /** The tick its hop's voice started, and the tick it last ended. */
   hupFrom: number | null;
-  hup?: Move;
+  hupEnded: number;
+  rope: RopeState;
 }
 
 /** Plays `plan` once with a pair of Human Models whose flaws are drawn from `random`. */
@@ -258,9 +269,11 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
     lag: Math.round((model.lagSeconds[0] + random() * (model.lagSeconds[1] - model.lagSeconds[0])) * TICK_HZ),
     late: bird === lateBird ? outOfStep : 0,
     errorsDb: plan.moves.map(() => normal() * model.voicePeakErrorDb),
-    hops: 0,
+    move: 0,
     goAt: null,
     hupFrom: null,
+    hupEnded: -Infinity,
+    rope: ropeState(),
   });
   const players: PerBird<Player> = { pink: player("pink"), blue: player("blue") };
 
@@ -271,10 +284,16 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
   const held: PerBird<boolean> = { pink: false, blue: false };
   let blownEver = false;
   const tookOff: PerBird<number> = { pink: from - 3, blue: from - 2 };
-  // Time to walk and hop, and to wait for a calm or a platform at each edge that asks it.
-  const seconds = 8 + 3 * plan.moves.length + 6 * plan.moves.filter((m) => m.wait).length;
+  // Time to walk and hop, and to wait for a calm or a platform at each edge that asks it, or into
+  // a gust; a Rope move takes longer: a drop, a swing or a jump out, a climb.
+  let still = { ...history[0]!.birds, at: 0 };
+  /** Whether a player stands waiting for the calm or the platform this tick: that isn't stuck. */
+  let waiting = false;
+  const waits = plan.moves.filter((m) => isRopeMove(m) || m.wait).length + (check.piece.gusts?.length ? 1 : 0);
+  const seconds = 8 + 3 * plan.moves.length + 6 * waits;
 
   for (let i = 1; i <= seconds * TICK_HZ; i++) {
+    waiting = false;
     const thrust = { pink: voice("pink", i), blue: voice("blue", i) };
     const w = stepWorld(history[i - 1]!, thrust, TICK, course);
     history.push(w);
@@ -294,9 +313,14 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
         bonked[bird] = true;
       }
     }
-    const dropped = BIRDS.find((bird) => w.birds[bird].y < 0);
+    // On the Rope a Bird drops below ground level by design: only both falling fails it.
+    const dropped = BIRDS.find((bird) => w.birds[bird].y < 0 && !isRopeMove(plan.moves[players[bird].move]));
     if (dropped) return bonked[dropped] ? "bonk" : whyDropped(check.piece, w, dropped, tookOff[dropped], blown[dropped], held[dropped]);
+    if (w.fallen) return "short";
     if (BIRDS.every((bird) => w.birds[bird].grounded && w.birds[bird].x > to)) return "crossed";
+    // A pair that hasn't moved for a while is stuck for good: a Bird hanging still, or walking into a wall.
+    if (waiting || BIRDS.some((bird) => Math.hypot(w.birds[bird].x - still[bird].x, w.birds[bird].y - still[bird].y) > 0.05)) still = { ...w.birds, at: i };
+    else if (i - still.at > STUCK_SECONDS * TICK_HZ) break;
   }
   // Hopping into a gust that blows it back onto the near side, again and again.
   return blownEver ? "blown back" : "stuck";
@@ -305,46 +329,63 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
   function voice(bird: Bird, i: number): number {
     const me = players[bird];
     const now = history[i - 1]!.time;
+    const move = plan.moves[me.move];
     if (model.hangsBackSeconds !== undefined && bird === lateBird && now < model.hangsBackSeconds) return 0;
-    if (me.hupFrom !== null && me.hup) {
+    if (isRopeMove(move)) {
+      const seen = history[Math.max(0, i - 1 - me.lag)]!;
+      const before = history[Math.max(0, i - 2 - me.lag)]!;
+      const turn = { bird, i, now, seen, before, move, piece: check.piece, model, late: me.late, state: me.rope, normal };
+      const thrust = ropeVoice(turn);
+      if (thrust !== "done") return thrust;
+      me.move++;
+      me.rope = ropeState();
+      return voice(bird, i);
+    }
+    if (me.hupFrom !== null && move) {
       const k = i - me.hupFrom;
-      const peak = Math.min(1, Math.max(0, me.hup.thrust + me.errorsDb[me.hops % me.errorsDb.length]! / RANGE_WIDTH_DB));
+      const peak = Math.min(1, Math.max(0, move.thrust + me.errorsDb[me.move]! / RANGE_WIDTH_DB));
       if (k < model.riseTicks) return (peak * (k + 1)) / model.riseTicks;
       if (k < model.riseTicks + HOLD_TICKS) return peak;
       me.hupFrom = null;
       me.goAt = null;
-      me.hops++;
+      me.hupEnded = i;
+      // If it has to hop again, its voice misses afresh.
+      me.errorsDb[me.move] = normal() * model.voicePeakErrorDb;
       return 0;
     }
+    // After a hop, it waits to see where it landed: past the edge, the move is made; short of a
+    // step, it hops again.
+    if (i - 1 - me.lag <= me.hupEnded) return 0;
     const seen = history[Math.max(0, i - 1 - me.lag)]!;
     const self = seen.birds[bird];
     if (!self.grounded) return 0;
-    // The next edge ahead of a Bird, as this player sees it. One that landed against a step's
-    // wall, right at its edge, still has it ahead.
+    // Where a move's edge is, as this player sees it: it rides along with a moving platform.
     const edge = (k: number) => edgeAt(check.piece, plan.moves[k]!, seen.time);
-    const next = (x: number) => {
-      const k = plan.moves.findIndex((_, j) => x < edge(j) + 1e-6);
-      return k < 0 ? plan.moves.length : k;
-    };
-    const ready = (x: number, k: number) => k < plan.moves.length && x >= edge(k) - STOP;
-    const m = next(self.x);
-    const move = plan.moves[m];
+    if (move && self.x > edge(me.move) + 1e-6) {
+      me.move++;
+      return voice(bird, i);
+    }
     if (!move) return WALK;
-    if (!ready(self.x, m)) return WALK;
+    const partner = seen.birds[partnerOf(bird)];
+    // It waits for a partner left behind (say, short of a step): a taut Rope would hold the partner down.
+    if (model.hangsBackSeconds === undefined && partner.x < self.x - KEEP_CLOSE) return 0;
+    if (self.x < edge(me.move) - STOP) return WALK;
     // Quiet at the edge. Once the partner is seen ready, or already past it (and the calm or the
     // platform is there), hop, a reaction later.
-    const partner = seen.birds[partnerOf(bird)];
-    const pm = next(partner.x);
+    const ready = (x: number, k: number) => k < plan.moves.length && x >= edge(k) - STOP && x <= edge(k) + 1e-6;
+    const m = me.move;
+    const pm = ((k) => (k < 0 ? plan.moves.length : k))(plan.moves.findIndex((_, k) => partner.x <= edge(k) + 1e-6));
     // One Bird alone (Teeth) waits for nobody.
     const partnerReady =
       model.hangsBackSeconds !== undefined ||
       (move.inStep
         ? (partner.grounded && ready(partner.x, pm) && (pm === m - 1 || (pm === m && self.x >= partner.x))) || pm >= m + 2 || (pm === plan.moves.length && partner.grounded)
-        : partner.grounded && (pm > m || (pm === m && ready(partner.x, m))));
-    if (me.goAt === null && partnerReady && waitOver(check.piece, move, seen.time)) me.goAt = now + model.reactionSeconds + me.late;
+        : partner.grounded && (ready(partner.x, m) || partner.x > edge(m)));
+    const timed = waitOver(check.piece, move, seen.time);
+    waiting ||= !timed;
+    if (me.goAt === null && partnerReady && ready(self.x, m) && timed) me.goAt = now + model.reactionSeconds + me.late;
     if (me.goAt === null || now + 1e-9 < me.goAt) return 0;
     me.hupFrom = i;
-    me.hup = move;
     return voice(bird, i);
   }
 }

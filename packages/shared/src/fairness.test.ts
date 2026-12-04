@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_CHECKS, FAILURES, FLAWLESS, HUMAN_MODEL, PIECE_CHECKS, checkPiece, fairnessReport, type PieceCheck } from "./fairness.ts";
+import { CEILING_CHECKS, FAILURES, FLAWLESS, HUMAN_MODEL, PIECE_CHECKS, checkPiece, fairnessReport, type Hop, type PieceCheck } from "./fairness.ts";
 
 const check = (name: string): PieceCheck => CEILING_CHECKS.find((c) => c.name === name)!;
 
@@ -68,7 +68,8 @@ describe("the fairness report", () => {
       expect(row, r.name).toBeDefined();
       expect(row).toContain(`${Math.round(r.fair.rate * 100)}%`);
       expect(row).toContain(`${r.thrustWindow!.db.toFixed(1)} dB`);
-      expect(row).toMatch(/bonk|short|overshoot|stuck/);
+      // The Opening's roof can show none: a Bird that bonks into its dip climbs out (see fairness-rope.test.ts).
+      expect(row).toMatch(/bonk|short|overshoot|stuck|none/);
     }
   });
 
@@ -113,11 +114,11 @@ describe("planning the timing and going-together Pieces", () => {
 
   it("hops the together gap together", () => {
     const { plan } = checkPiece(planned("together gap"), { tries: 10 });
-    expect(plan!.moves.map((m) => [m.edge, m.inStep ?? false])).toEqual([[5, false]]);
+    expect((plan!.moves as Hop[]).map((m) => [m.edge, m.inStep ?? false])).toEqual([[5, false]]);
   });
 
   it("waits for the calm between gusts, and for the moving platform to come near", () => {
-    const moves = (name: string) => checkPiece(planned(name), { tries: 10 }).plan!.moves;
+    const moves = (name: string) => checkPiece(planned(name), { tries: 10 }).plan!.moves as Hop[];
     expect(moves("gusts").map((m) => m.wait)).toEqual(["calm"]);
     expect(moves("moving platform").map((m) => [m.edge, m.wait])).toEqual([[5, "near"], [7.6, "near"]]);
   });
@@ -133,9 +134,10 @@ describe("planning the timing and going-together Pieces", () => {
     expect(checkPiece(planned("gusts"), { tries: 10, seed: 3 })).toEqual(checkPiece(planned("gusts"), { tries: 10, seed: 3 }));
   });
 
-  it("counts a Bird that stayed on a crumbling platform too long as crumbled", () => {
-    const { fair } = checkPiece(planned("crumbling platforms"), { tries: 40 });
-    expect(fair.failures.crumbled).toBeGreaterThan(0);
+  it("counts a Bird that stayed on a crumbling platform too long as crumbled: pairs slow to react", () => {
+    const slow = { ...HUMAN_MODEL, reactionSeconds: 1.2 };
+    const { fair } = checkPiece(planned("crumbling platforms"), { model: slow, tries: 20 });
+    expect(fair.failures.crumbled).toBeGreaterThan(fair.tries / 2);
   });
 
   it("counts a Bird the Rope held short, its partner hanging back, as left behind", () => {
@@ -144,9 +146,14 @@ describe("planning the timing and going-together Pieces", () => {
     expect(teeth!.failures["left behind"]).toBeGreaterThan(teeth!.tries / 2);
   });
 
-  it("finds careless pairs that hop into the gusts without waiting for the calm blown back", () => {
-    const { teeth } = checkPiece(planned("gusts"), { tries: 20 });
-    expect(teeth!.carelessness).toBe("ignoring timing");
-    expect(teeth!.failures["blown back"]).toBeGreaterThan(teeth!.tries / 2);
+  it("counts a Bird that a gust blew back into the gap as blown back", () => {
+    // A gust that never stops: there is no calm to wait for.
+    const windy: PieceCheck = {
+      name: "windy gap",
+      piece: { name: "gusts", tier: "hard", length: 12, ground: [{ from: 0, to: 5, height: 0 }, { from: 5.8, to: 12, height: 0 }], ceilings: [], gusts: [{ from: 0, to: 9, push: -1, period: 4, on: 4 }] },
+    };
+    const { fair } = checkPiece(windy, { tries: 20 });
+    expect(fair.failures["blown back"]).toBeGreaterThan(0);
+    expect(fair.failures["blown back"]).toBe(Math.round(fair.tries * (1 - fair.rate)));
   });
 });
