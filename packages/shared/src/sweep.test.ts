@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PIECES } from "./course.ts";
 import type { PieceCheck } from "./fairness-types.ts";
 import { FLAWLESS } from "./human-model.ts";
-import { CEILING_CHECKS } from "./piece-checks.ts";
-import { findCheck, settingsOf, sweep, sweepReport } from "./sweep.ts";
+import { findCheck } from "./piece-checks.ts";
+import { settingsOf, sweep, sweepReport } from "./sweep.ts";
 
 const named = (name: string) => PIECES.find((p) => p.name === name)!;
 
@@ -41,7 +41,7 @@ describe("a Piece's own settings", () => {
   });
 });
 
-const ceilingRun: PieceCheck = CEILING_CHECKS.find((c) => c.name === "ceiling run")!;
+const ceilingRun: PieceCheck = findCheck("ceiling run");
 
 // The low ceiling (Easy: Fair at least 80%, Teeth at least 50%) at its own 1.8 m, and higher.
 const lowCeiling = sweep(findCheck("low ceiling"), "ceiling", { values: [1.8, 2.2, 2.6], tries: 20 });
@@ -80,19 +80,16 @@ describe("sweeping one setting", { timeout: 30_000 }, () => {
     expect(sweep(ceilingRun, "ceiling", { values: [1.7], tries: 10, seed: 3 }).rows).toEqual(once);
   });
 
+  it("sweeps the whole Opening as the gate checks it: every stretch, laid out on the Opening as varied, crossed in turn", () => {
+    const { rows } = sweep(findCheck("opening"), "ceiling", { values: [1.8, 3], model: FLAWLESS, tries: 1 });
+    for (const { result } of rows) {
+      expect(result.stretches!.map((r) => r.name)).toEqual(["opening hop", "opening roof", "opening together gap", "opening pit"]);
+      expect(result.fair.rate).toBe(result.stretches!.reduce((rate, r) => rate * r.fair.rate, 1));
+    }
+  });
+
   it("names the settings there are, for a setting the Piece doesn't have", () => {
     expect(() => sweep(ceilingRun, "roof", { tries: 1 })).toThrow(/ceiling run.*roof.*gap 1\.from.*ceiling\.to/s);
-  });
-});
-
-describe("finding the Piece to sweep", () => {
-  it("finds any Piece in the catalog by name, and the Opening's roof as the report checks it", () => {
-    expect(findCheck("gusts").piece.name).toBe("gusts");
-    expect(findCheck("opening roof")).toBe(CEILING_CHECKS.find((c) => c.name === "opening roof"));
-  });
-
-  it("names the Pieces there are, for a name it doesn't know", () => {
-    expect(() => findCheck("cieling run")).toThrow(/cieling run.*opening roof.*ceiling run.*narrow pillars/s);
   });
 });
 

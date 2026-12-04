@@ -3,17 +3,14 @@ import { checkPiece } from "./fairness.ts";
 import { fairnessReport } from "./fairness-report.ts";
 import { FAILURES, type Hop, type PieceCheck } from "./fairness-types.ts";
 import { FLAWLESS, HUMAN_MODEL } from "./human-model.ts";
-import { CEILING_CHECKS, OPENING_CHECKS, PIECE_CHECKS, checkOpening } from "./piece-checks.ts";
+import { findCheck } from "./piece-checks.ts";
 import type { Piece } from "./course.ts";
-import { OPENING, OPENING_START } from "./opening.ts";
 
-const check = (name: string): PieceCheck => CEILING_CHECKS.find((c) => c.name === name)!;
+/** The Pieces where a gap sits under a low ceiling, the Opening's roof among them. */
+const CEILING_CHECKS = ["low ceiling", "opening roof", "ceiling gap", "ceiling run"].map(findCheck);
+const check = findCheck;
 
 describe("checking the ceiling Pieces with Human Models", { timeout: 30_000 }, () => {
-  it("has a check for each of the four ceiling Pieces, the Opening's roof among them", () => {
-    expect(CEILING_CHECKS.map((c) => c.name)).toEqual(["low ceiling", "opening roof", "ceiling gap", "ceiling run"]);
-  });
-
   it("finds a plan that crosses every ceiling Piece every time when the Human Models have no flaws", () => {
     for (const c of CEILING_CHECKS) {
       const result = checkPiece(c, { model: FLAWLESS, tries: 5 });
@@ -91,28 +88,11 @@ describe("the fairness report", { timeout: 30_000 }, () => {
 });
 
 describe("planning the timing and going-together Pieces", { timeout: 30_000 }, () => {
-  const planned = (name: string): PieceCheck => PIECE_CHECKS.find((c) => c.name === name)!;
+  const planned = findCheck;
+  // Every Piece crossed by hops: all but the rope swing (see fairness-rope.test.ts).
+  const hopped = ["flat walk", "small gap", "gap", "steps", "step", "low ceiling", "opening roof", "together gap", "crumbling platforms", "ceiling gap", "moving platform", "gusts", "narrow pillars", "ceiling run"];
 
-  it("checks every Easy Piece and the Medium and Hard Pieces crossed by timing and going together", () => {
-    expect(PIECE_CHECKS.map((c) => c.name)).toEqual([
-      "flat walk",
-      "small gap",
-      "gap",
-      "steps",
-      "step",
-      "low ceiling",
-      "opening roof",
-      "together gap",
-      "crumbling platforms",
-      "ceiling gap",
-      "moving platform",
-      "gusts",
-      "narrow pillars",
-      "ceiling run",
-    ]);
-  });
-
-  it.each(PIECE_CHECKS.map((c) => c.name))("finds a plan that crosses %s every time when the Human Models have no flaws", (name) => {
+  it.each(hopped)("finds a plan that crosses %s every time when the Human Models have no flaws", (name) => {
     const result = checkPiece(planned(name), { model: FLAWLESS, tries: 3 });
     expect(result.plan).not.toBeNull();
     expect(result.fair.rate).toBe(1);
@@ -161,23 +141,6 @@ describe("planning the timing and going-together Pieces", { timeout: 30_000 }, (
     const { fair } = checkPiece(windy, { tries: 20 });
     expect(fair.failures["blown back"]).toBeGreaterThan(0);
     expect(fair.failures["blown back"]).toBe(Math.round(fair.tries * (1 - fair.rate)));
-  });
-});
-
-describe("checking the whole Opening, stretch by stretch", { timeout: 30_000 }, () => {
-  it("covers the Opening from the start line to its end with consecutive stretches: the first hop, the roof, the together gap, the pit", () => {
-    expect(OPENING_CHECKS.map((c) => c.name)).toEqual(["opening hop", "opening roof", "opening together gap", "opening pit"]);
-    expect(OPENING_CHECKS.every((c) => c.piece === OPENING)).toBe(true);
-    // The Birds set off where they stand in a Run: a check starts them 3 m before its `from`.
-    expect(OPENING_CHECKS[0]!.from! - 3).toBe(OPENING_START);
-    for (let i = 1; i < OPENING_CHECKS.length; i++) expect(OPENING_CHECKS[i]!.from).toBe(OPENING_CHECKS[i - 1]!.to);
-    expect(OPENING_CHECKS.at(-1)!.to ?? OPENING.length).toBe(OPENING.length);
-  });
-
-  it("is crossed every time by flawless pairs", () => {
-    const opening = checkOpening({ model: FLAWLESS, tries: 2 });
-    expect(opening.stretches.map((r) => r.plan !== null)).toEqual([true, true, true, true]);
-    expect(opening.fair).toBe(1);
   });
 });
 

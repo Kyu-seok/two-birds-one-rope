@@ -4,17 +4,15 @@ import { checkPiece } from "./fairness.ts";
 import { fairnessReport } from "./fairness-report.ts";
 import type { PieceCheck } from "./fairness-types.ts";
 import { FLAWLESS } from "./human-model.ts";
-import { CEILING_CHECKS, ROPE_CHECKS } from "./piece-checks.ts";
+import { findCheck } from "./piece-checks.ts";
 
-const check = (name: string): PieceCheck => ROPE_CHECKS.find((c) => c.name === name)!;
+/** The stretches that take the Rope: the rope swing, and the Opening's pit. */
+const ROPE_CHECKS = ["rope swing", "opening pit"].map(findCheck);
+const check = findCheck;
 const moves = (name: string, c: PieceCheck = check(name)) => checkPiece(c, { model: FLAWLESS, tries: 1 }).plan?.moves.map((m) => `${m.kind} ${m.edge}`);
 const togetherGap = PIECES.find((p) => p.name === "together gap")!;
 
 describe("the planner's Rope moves", { timeout: 30_000 }, () => {
-  it("checks the rope swing and the Opening's pit", () => {
-    expect(ROPE_CHECKS.map((c) => c.name)).toEqual(["rope swing", "opening pit"]);
-  });
-
   it("crosses the rope swing with a plan it found itself: hop up the steps, anchor and swing, then haul", () => {
     const { plan, fair } = checkPiece(check("rope swing"), { model: FLAWLESS, tries: 3 });
     expect(plan!.moves.map((m) => `${m.kind} ${m.edge}`)).toEqual(["hop 3", "hop 5", "hop 7", "swing 11", "haul 11"]);
@@ -34,7 +32,7 @@ describe("the planner's Rope moves", { timeout: 30_000 }, () => {
   });
 
   it("finds the same way out of the dip under the Opening's roof: its floor catches a Bird that bonks", () => {
-    const { plan, fair } = checkPiece(CEILING_CHECKS.find((c) => c.name === "opening roof")!, { tries: 20 });
+    const { plan, fair } = checkPiece(findCheck("opening roof"), { tries: 20 });
     expect(plan!.moves.map((m) => m.kind)).toEqual(["swing", "haul"]);
     expect(fair.rate).toBeGreaterThanOrEqual(0.9);
   });

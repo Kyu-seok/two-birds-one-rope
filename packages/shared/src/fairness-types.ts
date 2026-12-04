@@ -33,6 +33,13 @@ export interface PieceCheck {
   piece: Piece;
   from?: number;
   to?: number;
+  /** Plan hops only, never the Rope: to see how a stretch goes for pairs that don't drop in and climb out. */
+  hopsOnly?: boolean;
+  /**
+   * A Piece no one plan crosses, checked as consecutive stretches of `piece` (laid out on it, so a
+   * varied Piece moves them too): a pair crosses it only if it crosses every stretch in turn.
+   */
+  stretches?: (piece: Piece) => readonly PieceCheck[];
 }
 
 /** What a pair waits for at an edge before hopping, besides each other. */
@@ -177,4 +184,6 @@ export interface CheckResult {
   fair: Tally;
   /** How careless pairs do with it: null if the Piece punishes no carelessness, or no plan crosses it. */
   teeth: Teeth | null;
+  /** For a check made stretch by stretch, each stretch's result. */
+  stretches?: CheckResult[];
 }

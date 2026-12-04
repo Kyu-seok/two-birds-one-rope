@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { PIECES, type Piece } from "./course.ts";
 import { checkPiece } from "./fairness.ts";
-import type { CheckResult } from "./fairness-types.ts";
-import { checkOpening } from "./piece-checks.ts";
-import { OPENING } from "./opening.ts";
+import type { CheckResult, PieceCheck } from "./fairness-types.ts";
+import { GATED_CHECKS } from "./piece-checks.ts";
 import { carelessnessOf } from "./teeth.ts";
 import { thresholdsFor } from "./thresholds.ts";
 
@@ -33,11 +31,13 @@ const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
 
 const memo = new Map<string, CheckResult>();
 /** Each Piece is checked once, for both its Fair and its Teeth. */
-function resultFor(piece: Piece): CheckResult {
-  let result = memo.get(piece.name);
-  if (!result) memo.set(piece.name, (result = checkPiece({ name: piece.name, piece }, { tries: TRIES, seed: SEED })));
+function resultFor(check: PieceCheck): CheckResult {
+  let result = memo.get(check.name);
+  if (!result) memo.set(check.name, (result = checkPiece(check, { tries: TRIES, seed: SEED })));
   return result;
 }
+
+const hasTeethCheck = (check: PieceCheck) => carelessnessOf(check.piece) !== null && thresholdsFor(check.piece).teeth !== null;
 
 const pct = (rate: number) => `${Math.round(rate * 100)}%`;
 
@@ -51,30 +51,24 @@ function gate(piece: string, which: Gate, rate: number, threshold: number) {
 }
 
 describe("the CI gate: every Piece Fair and with Teeth for its Tier", { timeout: 60_000 }, () => {
-  for (const piece of PIECES) {
-    const thresholds = thresholdsFor(piece);
-    it(`${piece.name} (${piece.tier}) is Fair: careful pairs cross at least ${pct(thresholds.fair)}`, () => {
-      gate(piece.name, "Fair", resultFor(piece).fair.rate, thresholds.fair);
+  for (const check of GATED_CHECKS) {
+    const thresholds = thresholdsFor(check.piece);
+    // The whole Opening is crossed only if every stretch of it is.
+    it(`${check.name} (${check.piece.tier}) is Fair: careful pairs cross at least ${pct(thresholds.fair)}`, () => {
+      gate(check.name, "Fair", resultFor(check).fair.rate, thresholds.fair);
     });
-    // A Piece that punishes nothing by design (a rest) has no Teeth to check.
-    it.skipIf(carelessnessOf(piece) === null || thresholds.teeth === null)(
-      `${piece.name} (${piece.tier}) has Teeth: careless pairs fail at least ${pct(thresholds.teeth ?? 0)}`,
-      () => {
-        // A Piece no plan crosses has no careful plan to be careless with: no Teeth.
-        gate(piece.name, "Teeth", resultFor(piece).teeth?.rate ?? 0, thresholds.teeth!);
-      },
-    );
+    // A Piece that punishes nothing by design (a rest, the Opening) has no Teeth to check.
+    it.skipIf(!hasTeethCheck(check))(`${check.name} (${check.piece.tier}) has Teeth: careless pairs fail at least ${pct(thresholds.teeth ?? 0)}`, () => {
+      // A Piece no plan crosses has no careful plan to be careless with: no Teeth.
+      gate(check.name, "Teeth", resultFor(check).teeth?.rate ?? 0, thresholds.teeth!);
+    });
   }
 
-  it(`the Opening is Fair: careful pairs cross every stretch of it at least ${pct(thresholdsFor(OPENING).fair)}`, () => {
-    gate(OPENING.name, "Fair", checkOpening({ tries: TRIES, seed: SEED }).fair, thresholdsFor(OPENING).fair);
-  });
-
   it("lists as known failures only Pieces and checks it makes", () => {
-    const names = [...PIECES.map((p) => p.name), OPENING.name];
     for (const k of KNOWN_FAILURES) {
-      expect(names, `${k.piece} is no Piece`).toContain(k.piece);
-      if (k.gate === "Teeth") expect(k.piece === OPENING.name || carelessnessOf(PIECES.find((p) => p.name === k.piece)!) === null, `${k.piece} has no Teeth check`).toBe(false);
+      const check = GATED_CHECKS.find((c) => c.name === k.piece);
+      expect(check, `${k.piece} is no Piece`).toBeDefined();
+      if (k.gate === "Teeth") expect(hasTeethCheck(check!), `${k.piece} has no Teeth check`).toBe(true);
     }
   });
 });

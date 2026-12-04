@@ -1,7 +1,8 @@
 /** `npm run fairness -- "<piece>" --vary <setting> [--from x --to y --step s]`: sweeps one of a Piece's settings. */
 import { DEFAULT_SEED, DEFAULT_TRIES } from "./fairness.ts";
 import { HUMAN_MODEL } from "./human-model.ts";
-import { findCheck, settingOf, sweep, sweepReport } from "./sweep.ts";
+import { findCheck } from "./piece-checks.ts";
+import { settingOf, sweep, sweepReport } from "./sweep.ts";
 
 const USAGE = 'npm run fairness -- "<piece>" --vary <setting> [--from <value> --to <value>] [--step <value>]';
 

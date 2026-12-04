@@ -5,7 +5,9 @@ import { checkPiece } from "./fairness.ts";
 import { fairnessReport } from "./fairness-report.ts";
 import type { Hop, Move, PieceCheck, Plan } from "./fairness-types.ts";
 import { HUMAN_MODEL } from "./human-model.ts";
-import { CEILING_CHECKS } from "./piece-checks.ts";
+import { findCheck } from "./piece-checks.ts";
+
+const CEILING_CHECKS = ["low ceiling", "opening roof", "ceiling gap", "ceiling run"].map(findCheck);
 import { careless, carelessnessOf } from "./teeth.ts";
 
 const catalogCheck = (name: string): PieceCheck => ({ name, piece: PIECES.find((p) => p.name === name)! });
@@ -66,7 +68,7 @@ describe("Teeth: careless pairs fail", { timeout: 30_000 }, () => {
   });
 
   it("is none for the Opening's roof", () => {
-    expect(checkPiece(CEILING_CHECKS.find((c) => c.name === "opening roof")!, { tries: 5 }).teeth).toBeNull();
+    expect(checkPiece(findCheck("opening roof"), { tries: 5 }).teeth).toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 import { RANGE_WIDTH_DB } from "./loudness.ts";
-import type { CheckOptions, CheckResult, PieceCheck, Plan, PlanShape, Tally } from "./fairness-types.ts";
+import { FAILURES, type CheckOptions, type CheckResult, type PieceCheck, type Plan, type PlanShape, type Tally } from "./fairness-types.ts";
 import { ropePlans } from "./fairness-rope.ts";
 import { HUMAN_MODEL, FLAWLESS } from "./human-model.ts";
 import { PHYSICS } from "./physics.ts";
@@ -29,6 +29,7 @@ const THRUSTS = Array.from({ length: 41 }, (_, i) => Math.round((PHYSICS.jumpThr
  * then finds the Thrust they cross it most often with.
  */
 export function checkPiece(check: PieceCheck, options: CheckOptions = {}): CheckResult {
+  if (check.stretches) return checkStretches(check, check.stretches(check.piece), options);
   const { model = HUMAN_MODEL, tries = DEFAULT_TRIES, seed = DEFAULT_SEED } = options;
   const result = { name: check.name, tier: check.piece.tier };
   const noPlan = { ...result, plan: null, thrustWindow: null, fair: { rate: 0, tries: 0, failures: noFailures() }, teeth: null };
@@ -45,7 +46,7 @@ export function checkPiece(check: PieceCheck, options: CheckOptions = {}): Check
 
   let chosen: { shape: PlanShape; window: { from: number; to: number }; candidates: number[]; fair: Tally } | undefined;
   // Hopping every gap and step first, each way; then with the Rope at one of the gaps instead.
-  for (const shape of [...shapes, ...ropePlans(check.piece, shapes[0]!)]) {
+  for (const shape of [...shapes, ...(check.hopsOnly ? [] : ropePlans(check.piece, shapes[0]!))]) {
     // A Rope plan is first tried 1 dB apart: most don't cross at all, and each try of one is long.
     if (!shapes.includes(shape) && !THRUSTS.filter((_, i) => i % 5 === 0).some((t) => crosses(shape(t)))) continue;
     const window = widestRun(THRUSTS.filter((t) => crosses(shape(t))));
@@ -68,6 +69,27 @@ export function checkPiece(check: PieceCheck, options: CheckOptions = {}): Check
     if (fair.rate > best.fair.rate) best = { plan, fair };
   }
   return { ...result, plan: best.plan, thrustWindow: { ...window, db: (window.to - window.from) * RANGE_WIDTH_DB }, fair: best.fair, teeth: teethOf(best.plan) };
+}
+
+/**
+ * `check` crossed stretch by stretch: a careful pair crosses it only if it crosses every stretch,
+ * so its Fair is the product of theirs (a stretch no plan crosses counts 0), and its failures are
+ * theirs added up. Its plan is theirs in turn, if each has one.
+ */
+function checkStretches(check: PieceCheck, stretches: readonly PieceCheck[], options: CheckOptions): CheckResult {
+  const results = stretches.map((c) => checkPiece(c, options));
+  const failures = noFailures();
+  for (const r of results) for (const f of FAILURES) failures[f] += r.fair.failures[f];
+  const plans = results.map((r) => r.plan);
+  return {
+    name: check.name,
+    tier: check.piece.tier,
+    plan: plans.every((p) => p !== null) ? { moves: plans.flatMap((p) => p!.moves) } : null,
+    thrustWindow: null,
+    fair: { rate: results.reduce((rate, r) => rate * r.fair.rate, 1), tries: Math.max(...results.map((r) => r.fair.tries)), failures },
+    teeth: null,
+    stretches: results,
+  };
 }
 
 /** The longest run of Thrusts in `crosses` that are a step apart. */

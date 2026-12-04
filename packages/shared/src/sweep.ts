@@ -1,9 +1,7 @@
-import { PIECES, type Gust, type Piece, type Span } from "./course.ts";
+import type { Gust, Piece, Span } from "./course.ts";
 import { checkPiece } from "./fairness.ts";
 import { formatTable, percent, resultCells } from "./fairness-report.ts";
 import type { CheckOptions, CheckResult, PieceCheck } from "./fairness-types.ts";
-import { OPENING } from "./opening.ts";
-import { CEILING_CHECKS } from "./piece-checks.ts";
 import { groundPast } from "./planner.ts";
 import { thresholdsFor, type Thresholds } from "./thresholds.ts";
 
@@ -158,20 +156,6 @@ function wellFormed(piece: Piece): boolean {
   const timings = piece.ground.every((s) => (!s.move || s.move.period > 0) && (!s.crumble || (s.crumble.holdSeconds >= 0 && s.crumble.goneSeconds >= 0)));
   const gusts = (piece.gusts ?? []).every((g) => forwards(g) && g.period > 0 && g.on >= 0);
   return piece.ground.every(forwards) && piece.ceilings.every(forwards) && inOrder && timings && gusts;
-}
-
-/**
- * The check `npm run fairness` makes of the Piece called `name`: its own check if the report has
- * one (the Opening's roof is a stretch of the Opening), else the whole Piece. Throws, naming the
- * Pieces there are, for a name it doesn't know.
- */
-export function findCheck(name: string): PieceCheck {
-  const own = CEILING_CHECKS.find((c) => c.name === name);
-  if (own) return own;
-  const piece = [OPENING, ...PIECES].find((p) => p.name === name);
-  if (piece) return { name, piece };
-  const names = [...new Set([...CEILING_CHECKS.map((c) => c.name), OPENING.name, ...PIECES.map((p) => p.name)])];
-  throw new Error(`No Piece called "${name}". The Pieces: ${names.join(", ")}`);
 }
 
 /** A table of a sweep, one row per value, for `npm run fairness -- "<piece>" --vary <setting>`. */
