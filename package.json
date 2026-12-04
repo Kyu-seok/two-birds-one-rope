@@ -10,6 +10,7 @@
     "typecheck": "tsc -p packages/shared && tsc -p packages/server && tsc -p packages/client",
     "bot": "npm run bot --workspace=@tbob/server --",
     "smoke": "tsx packages/server/src/smoke.ts",
+    "fairness": "tsx packages/shared/src/fairness-cli.ts",
     "test": "vitest run",
     "prepare": "husky"
   },

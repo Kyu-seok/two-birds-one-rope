@@ -196,7 +196,7 @@ export function tierWeights(distance: number): Record<Tier, number> {
 }
 
 /** A small, fast, seeded random number generator (mulberry32): the same seed gives the same numbers everywhere. */
-function seededRandom(seed: number): () => number {
+export function seededRandom(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
