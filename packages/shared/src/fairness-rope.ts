@@ -84,7 +84,7 @@ function swingVoice(turn: Turn<Swing>, s: RopeState): number | "done" {
     const ready = (b: BirdState) => b.grounded && b.x >= move.edge - STOP && b.x < move.edge;
     const alone = model.hangsBackSeconds !== undefined;
     if (s.goAt === null && ready(self) && (alone || ready(partner))) {
-      s.goAt = goTime(now, model, turn.late);
+      s.goAt = goTime(now, model, turn.late, move.linger);
       s.role = alone || self.x > partner.x || (self.x === partner.x && bird === "blue") ? "swinger" : "anchor";
     }
     if (s.role === null || !reached(now, s.goAt!)) return 0;

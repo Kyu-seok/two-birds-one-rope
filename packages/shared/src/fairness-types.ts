@@ -63,7 +63,7 @@ export interface Hop {
   inStep?: boolean;
   /** Also wait at the edge for this before hopping. */
   wait?: Wait;
-  /** Once both are ready to hop, stay this much longer first (s): Teeth's lingering. */
+  /** Once both are ready to hop, stay this much longer first (s): Teeth's lingering, or a late take-off. */
   linger?: number;
 }
 
@@ -77,6 +77,8 @@ export interface Swing {
   kind: "swing";
   edge: number;
   thrust: number;
+  /** Once both are ready at the lip, stay this much longer before setting off (s): a late take-off. */
+  linger?: number;
 }
 
 /** Haul: the Bird across walks on, hauling; the one left behind walks off the lip and climbs, talking at `thrust`. */
@@ -180,6 +182,12 @@ export interface CheckResult {
   plan: Plan | null;
   /** The Thrusts a flawless pair crosses with, and how wide that is in dB of voice; null for a plan with no hops. */
   thrustWindow: { from: number; to: number; db: number } | null;
+  /**
+   * How late a flawless pair can take off, every take-off of the plan (s after the moment to go: the
+   * partner ready, the calm or the platform there), and still cross; Infinity if any time will do.
+   * Null if no plan crosses, or for a check made stretch by stretch.
+   */
+  timingWindow: number | null;
   /** How careful pairs of Human Models do with the best plan. */
   fair: Tally;
   /** How careless pairs do with it: null if the Piece punishes no carelessness, or no plan crosses it. */

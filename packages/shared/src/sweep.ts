@@ -162,11 +162,11 @@ function wellFormed(piece: Piece): boolean {
 export function sweepReport({ check, setting, thresholds, rows }: Sweep): string {
   const teethNeeded = thresholds.teeth === null ? "no Teeth needed" : `Teeth at least ${percent(thresholds.teeth)}`;
   const heading = `${check.name} (${check.piece.tier}), varying ${setting.name}: Fair at least ${percent(thresholds.fair)}, ${teethNeeded}.`;
-  const table = [[setting.name, "Fair", "Teeth", "Aim", "Thrust window", "Passes both"]];
+  const table = [[setting.name, "Fair", "Teeth", "Aim", "Thrust window", "Timing window", "Passes both"]];
   for (const { value, result, fair, teeth } of rows) {
     const shown = value.toFixed(2) + (Math.abs(value - setting.value) < 1e-9 ? " (now)" : "");
     const verdict = fair && teeth ? "YES" : `no: ${[!fair && "not Fair", !teeth && "no Teeth"].filter(Boolean).join(", ")}`;
-    table.push(result.plan ? [shown, ...resultCells(result), verdict] : [shown, "no plan crosses it", "", "", "", verdict]);
+    table.push(result.plan ? [shown, ...resultCells(result), verdict] : [shown, "no plan crosses it", "", "", "", "", verdict]);
   }
   return [heading, "", ...formatTable(table)].join("\n");
 }

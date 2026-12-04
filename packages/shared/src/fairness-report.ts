@@ -10,14 +10,16 @@ export function formatTable(rows: readonly (readonly string[])[]): string[] {
   return rows.map((row) => row.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd());
 }
 
-/** The cells of a result that crossed: its Fair, Teeth, Aim and Thrust window. A check made stretch by stretch has them per stretch. */
+/** The cells of a result that crossed: its Fair, Teeth, Aim, Thrust window and timing window. A check made stretch by stretch has them per stretch. */
 export function resultCells(r: CheckResult): string[] {
   const w = r.thrustWindow;
+  const t = r.timingWindow;
   return [
     percent(r.fair.rate),
     r.teeth ? `${percent(r.teeth.rate)} ${r.teeth.carelessness}` : "none",
     r.stretches ? "" : (r.plan?.moves[0]?.thrust.toFixed(2) ?? ""),
     r.stretches ? "by stretch" : w ? `${w.from.toFixed(2)}–${w.to.toFixed(2)}, ${w.db.toFixed(1)} dB` : "no hops",
+    t === null ? "by stretch" : t === Infinity ? "any" : `up to ${t.toFixed(1)} s late`,
   ];
 }
 
@@ -36,7 +38,7 @@ function failureCell(r: CheckResult): string {
 
 /** A table of results, one row per Piece, for `npm run fairness`. */
 export function fairnessReport(results: readonly CheckResult[]): string {
-  const rows = [["Piece", "Tier", "Fair", "Teeth", "Aim", "Thrust window", "Most common failure"]];
-  for (const r of results) rows.push(r.plan ? [r.name, r.tier, ...resultCells(r), failureCell(r)] : [r.name, r.tier, "no plan crosses it", "", "", "", ""]);
+  const rows = [["Piece", "Tier", "Fair", "Teeth", "Aim", "Thrust window", "Timing window", "Most common failure"]];
+  for (const r of results) rows.push(r.plan ? [r.name, r.tier, ...resultCells(r), failureCell(r)] : [r.name, r.tier, "no plan crosses it", "", "", "", "", ""]);
   return formatTable(rows).join("\n");
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkPiece } from "./fairness.ts";
+import { DEFAULT_SEED, checkPiece } from "./fairness.ts";
 import type { CheckResult, PieceCheck } from "./fairness-types.ts";
 import { GATED_CHECKS } from "./piece-checks.ts";
 import { carelessnessOf } from "./teeth.ts";
@@ -11,13 +11,19 @@ import { thresholdsFor } from "./thresholds.ts";
  * stays green; fixing it makes its row here fail until it is taken off the list.
  */
 
-/** Fewer tries per plan than `npm run fairness`'s 200, to keep `npm test` fast (it gives the same verdicts as 200 today); the seed is fixed. */
+/**
+ * Fewer tries than `npm run fairness`'s 200, to keep `npm test` fast; the plan is chosen the same
+ * way whatever the tries, and these give the same verdicts as 200 today. The seed is fixed.
+ */
 const TRIES = 20;
-const SEED = 1;
+const SEED = DEFAULT_SEED;
 
 type Gate = "Fair" | "Teeth";
 
-/** The (Piece, check) pairs that fail today, from a run of this test. Remove one once it passes. */
+/**
+ * The (Piece, check) pairs that fail today, from a run of `npm run fairness` (200 tries) that this
+ * test agrees with. Remove one once it passes.
+ */
 const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
   // A voice's peak misses by more than the soft hop under a low ceiling allows (#19).
   { piece: "low ceiling", gate: "Fair" },
@@ -25,6 +31,9 @@ const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
   { piece: "ceiling run", gate: "Fair" },
   // Too loud overshoots the next pillar, too soft falls short: the window is too narrow (#20).
   { piece: "narrow pillars", gate: "Fair" },
+  // Careful pairs cross it most often at full voice, and 6 dB softer still crosses a 1 m gap more
+  // often than not (39% fail of 200; 45% of 20: near the 50% bar).
+  { piece: "small gap", gate: "Teeth" },
   // Pairs that hop without waiting for the calm still cross: the near-full hop the gap takes beats the gust, or they hop again (#20).
   { piece: "gusts", gate: "Teeth" },
 ];

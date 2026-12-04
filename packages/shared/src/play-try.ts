@@ -164,12 +164,14 @@ const hangs = (move: Move | undefined) => move !== undefined && kindOf(move).han
 /**
  * The time a try is given: to walk and hop, and to wait for a calm or a platform at each edge that
  * asks it, or into a gust; a Rope move takes longer (a drop, a swing or a jump out, a climb). A
- * longer walk to the first edge than any Piece has (the Opening's, from the start line) takes longer.
+ * longer walk to the first edge than any Piece has (the Opening's, from the start line) takes longer,
+ * and so does lingering before a take-off.
  */
 function timeAllowed(check: PieceCheck, plan: Plan, start: number, to: number): number {
   const waits = plan.moves.filter((m) => kindOf(m).slow(m)).length + (check.piece.gusts?.length ? 1 : 0);
   const runUp = (plan.moves[0]?.edge ?? to) - start;
-  return 8 + 3 * plan.moves.length + 6 * waits + Math.max(0, runUp - RUN_UP) / PHYSICS.walkSpeedMin;
+  const lingering = plan.moves.reduce((s, m) => s + (("linger" in m && m.linger) || 0), 0);
+  return 8 + 3 * plan.moves.length + 6 * waits + Math.max(0, runUp - RUN_UP) / PHYSICS.walkSpeedMin + lingering;
 }
 
 const grounded = (x: number): Flight => ({ tookOff: x, bonked: false, blown: false, held: false });

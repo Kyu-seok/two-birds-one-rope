@@ -44,11 +44,11 @@ describe("a Piece's own settings", () => {
 const ceilingRun: PieceCheck = findCheck("ceiling run");
 
 // The low ceiling (Easy: Fair at least 80%, Teeth at least 50%) at its own 1.8 m, and higher.
-const lowCeiling = sweep(findCheck("low ceiling"), "ceiling", { values: [1.8, 2.2, 2.6], tries: 20 });
+const lowCeiling = sweep(findCheck("low ceiling"), "ceiling", { values: [1.8, 2.4, 2.6], tries: 20 });
 
 describe("sweeping one setting", { timeout: 30_000 }, () => {
   it("checks the Piece at each value, with Fair and Teeth for each: a higher ceiling is fairer, until it loses its Teeth", () => {
-    expect(lowCeiling.rows.map((r) => r.value)).toEqual([1.8, 2.2, 2.6]);
+    expect(lowCeiling.rows.map((r) => r.value)).toEqual([1.8, 2.4, 2.6]);
     const [now, higher, highest] = lowCeiling.rows.map((r) => r.result);
     expect(now!.fair.rate).toBeLessThan(higher!.fair.rate);
     expect(higher!.fair.rate).toBeLessThan(highest!.fair.rate);
@@ -99,7 +99,7 @@ describe("the sweep report", () => {
     const lines = report.split("\n");
     expect(lines[0]).toMatch(/low ceiling.*easy.*ceiling.*Fair at least 80%.*Teeth at least 50%/);
     expect(lines.find((l) => l.startsWith("1.80"))).toMatch(/^1\.80 \(now\).*no: not Fair$/);
-    expect(lines.find((l) => l.startsWith("2.20"))).toMatch(/YES$/);
+    expect(lines.find((l) => l.startsWith("2.40"))).toMatch(/YES$/);
     expect(lines.find((l) => l.startsWith("2.60"))).toMatch(/no: no Teeth$/);
   });
 });

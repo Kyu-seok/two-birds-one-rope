@@ -30,6 +30,17 @@ describe("checking the ceiling Pieces with Human Models", { timeout: 30_000 }, (
     expect(again).toEqual(once);
   });
 
+  it("chooses the same plan whatever the number of tries, and scores it on tries apart from those it was chosen on", () => {
+    for (const c of CEILING_CHECKS.filter((c) => c.name !== "opening roof")) {
+      const few = checkPiece(c, { tries: 10 });
+      const more = checkPiece(c, { tries: 30 });
+      expect(more.plan, c.name).toEqual(few.plan);
+      // Scored on a seed of its own: another seed scores the same plan afresh.
+      const reseeded = checkPiece(c, { tries: 30, seed: 2 });
+      expect(reseeded.plan, c.name).toEqual(more.plan);
+    }
+  });
+
   it("finds the ceiling run far from Fair for Hard (40%), as the playtest found", () => {
     expect(checkPiece(check("ceiling run"), { tries: 40 }).fair.rate).toBeLessThan(0.2);
   });
@@ -114,6 +125,21 @@ describe("planning the timing and going-together Pieces", { timeout: 30_000 }, (
     const flat = checkPiece(planned("flat walk"), { tries: 5 });
     expect(flat).toMatchObject({ plan: { moves: [] }, thrustWindow: null, fair: { rate: 1 } });
     expect(fairnessReport([flat])).toMatch(/flat walk.*100%.*no hops/);
+  });
+
+  it("measures how late after the moment to go a flawless pair can take off and still cross: any time on a still gap, less than a platform holds on crumbling ones", () => {
+    expect(checkPiece(planned("gap"), { model: FLAWLESS, tries: 1 }).timingWindow).toBe(Infinity);
+    const crumbling = checkPiece(planned("crumbling platforms"), { model: FLAWLESS, tries: 1 }).timingWindow!;
+    expect(crumbling).toBeGreaterThan(0.5);
+    expect(crumbling).toBeLessThan(1.5);
+    expect(checkPiece(planned("moving platform"), { model: FLAWLESS, tries: 1 }).timingWindow).toBeLessThan(1);
+  });
+
+  it("shows the timing window in the report", () => {
+    const report = fairnessReport(["gap", "crumbling platforms"].map((name) => checkPiece(planned(name), { model: FLAWLESS, tries: 1 })));
+    expect(report.split("\n")[0]).toMatch(/Thrust window\s+Timing window/);
+    expect(report).toMatch(/gap .*dB\s+any/);
+    expect(report).toMatch(/crumbling platforms .*dB\s+up to \d\.\d s late/);
   });
 
   it("gives the same numbers for the same seed on a timed Piece, every time", () => {
