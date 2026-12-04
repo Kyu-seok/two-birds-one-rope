@@ -1,6 +1,10 @@
 /** `npm run fairness`: checks the Pieces with pairs of Human Models (ADR 0009) and prints the report. */
 import { CEILING_CHECKS, HUMAN_MODEL, checkPiece, fairnessReport } from "./fairness.ts";
 import { ROPE_CHECKS } from "./fairness-rope.ts";
+import { sweepCli } from "./sweep-cli.ts";
+
+// `npm run fairness -- "<piece>" --vary <setting>` sweeps one setting instead (#24).
+if (process.argv.length > 2) process.exit(sweepCli(process.argv.slice(2)));
 
 const tries = 200;
 const seed = 1;
