@@ -68,7 +68,8 @@ describe("the fairness report", () => {
       expect(row, r.name).toBeDefined();
       expect(row).toContain(`${Math.round(r.fair.rate * 100)}%`);
       expect(row).toContain(`${r.thrustWindow!.db.toFixed(1)} dB`);
-      expect(row).toMatch(/bonk|short|overshoot|stuck/);
+      // The Opening's roof can show none: a Bird that bonks into its dip climbs out (see fairness-rope.test.ts).
+      expect(row).toMatch(/bonk|short|overshoot|stuck|none/);
     }
   });
 
