@@ -182,7 +182,7 @@ describe("checking the whole Opening, stretch by stretch", { timeout: 30_000 }, 
 });
 
 describe("a Bird that walks off the edge as its hop's voice rises", { timeout: 30_000 }, () => {
-  it("still hops, as the game lets it just off a ledge: careful pairs lose no tries on a 1 m gap after a long walk", () => {
+  it("still hops, as a Run lets it just off a ledge: careful pairs lose no tries on a 1 m gap after a long walk", () => {
     // Walking in from 12 m back, a Bird seen late can stop a hair from the edge and walk off it
     // on the way up to its hop's peak.
     const piece: Piece = { name: "small gap", tier: "easy", length: 14, ground: [{ from: 0, to: 9, height: 0 }, { from: 10, to: 14, height: 0 }], ceilings: [] };

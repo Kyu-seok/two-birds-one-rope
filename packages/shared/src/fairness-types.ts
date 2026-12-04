@@ -13,7 +13,7 @@ import type { WorldState } from "./physics.ts";
  * replace: a voice accuracy test is to measure the voice error for real.
  */
 export interface HumanModel {
-  /** Round trip plus ping (ADR 0002/0003): a player sees the world, and is heard, this late. Drawn per try (s). */
+  /** Round trip plus ping (ADR 0002/0003): a player sees the world this late. The whole round trip is put on what it sees: its voice moves its Bird at once. Drawn per try (s). */
   lagSeconds: readonly [min: number, max: number];
   /** How far a jump's peak voice misses the level aimed for: the standard deviation, in dB. */
   voicePeakErrorDb: number;
@@ -116,7 +116,7 @@ export interface Tally {
 }
 
 /** The careless play a Piece exists to punish (the glossary's Teeth). */
-export type Carelessness = "full voice" | "too soft" | "ignoring timing" | "one Bird alone";
+export type Carelessness = "too loud" | "too soft" | "ignoring timing" | "one Bird alone";
 
 /** How careless pairs did: the share that failed, and how. */
 export interface Teeth extends Tally {

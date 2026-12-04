@@ -19,15 +19,15 @@ const CARELESSNESS: Readonly<Record<string, Carelessness | null>> = {
   // A walking voice stalls at a step; it takes a jump.
   steps: "too soft",
   step: "too soft",
-  "low ceiling": "full voice",
+  "low ceiling": "too loud",
   "together gap": "one Bird alone",
   "crumbling platforms": "ignoring timing",
-  "ceiling gap": "full voice",
+  "ceiling gap": "too loud",
   "moving platform": "ignoring timing",
   "rope swing": "one Bird alone",
   gusts: "ignoring timing",
-  "narrow pillars": "full voice",
-  "ceiling run": "full voice",
+  "narrow pillars": "too loud",
+  "ceiling run": "too loud",
 };
 
 /** The carelessness `piece` exists to punish, or null if none. Throws for a Piece that names none. */
@@ -42,7 +42,7 @@ const TOO_SOFT_DB = 6;
 
 /**
  * The careful plan and Human Model with one carelessness added. Each works on any kind of move:
- * - full voice: every jump-level Thrust a move aims at becomes 1;
+ * - too loud: every jump-level Thrust a move aims at becomes 1, Full Voice;
  * - too soft: every jump-level Thrust is aimed `TOO_SOFT_DB` lower;
  * - ignoring timing: no move waits for the calm or the platform; on crumbling ground, the pair
  *   lingers on each crumbling platform longer than it holds before hopping off it;
@@ -53,7 +53,7 @@ export function careless(carelessness: Carelessness, plan: Plan, model: HumanMod
     moves: plan.moves.map((m) => (m.thrust >= PHYSICS.jumpThreshold ? { ...m, thrust: to(m.thrust) } : m)),
   });
   switch (carelessness) {
-    case "full voice":
+    case "too loud":
       return { plan: aim(() => 1), model };
     case "too soft":
       return { plan: aim((t) => Math.max(0, t - TOO_SOFT_DB / RANGE_WIDTH_DB)), model };

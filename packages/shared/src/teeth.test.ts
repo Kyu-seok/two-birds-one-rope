@@ -15,9 +15,9 @@ describe("the carelessness each Piece exists to punish", () => {
     for (const p of PIECES) expect(() => carelessnessOf(p), p.name).not.toThrow();
   });
 
-  it("matches the spec: full voice under ceilings and on the pillars, too soft on the gaps, ignoring timing on the timed hazards, one Bird alone where the pair must go together", () => {
+  it("matches the spec: too loud under ceilings and on the pillars, too soft on the gaps, ignoring timing on the timed hazards, one Bird alone where the pair must go together", () => {
     const named = (name: string) => carelessnessOf(PIECES.find((p) => p.name === name)!);
-    expect(["low ceiling", "ceiling gap", "ceiling run", "narrow pillars"].map(named)).toEqual(Array(4).fill("full voice"));
+    expect(["low ceiling", "ceiling gap", "ceiling run", "narrow pillars"].map(named)).toEqual(Array(4).fill("too loud"));
     expect(["small gap", "gap"].map(named)).toEqual(["too soft", "too soft"]);
     expect(["crumbling platforms", "moving platform", "gusts"].map(named)).toEqual(Array(3).fill("ignoring timing"));
     expect(["together gap", "rope swing"].map(named)).toEqual(["one Bird alone", "one Bird alone"]);
@@ -33,10 +33,10 @@ describe("the carelessness each Piece exists to punish", () => {
 });
 
 describe("Teeth: careless pairs fail", { timeout: 30_000 }, () => {
-  it("is measured with full voice on the ceiling Pieces, and full-voice pairs bonk almost every time, as the 'too loud bonks' tests have it", () => {
+  it("is measured too loud on the ceiling Pieces, and too-loud pairs bonk almost every time, as the 'too loud bonks' tests have it", () => {
     for (const c of CEILING_CHECKS.filter((c) => c.name !== "opening roof")) {
       const { teeth } = checkPiece(c, { tries: 40 });
-      expect(teeth!.carelessness, c.name).toBe("full voice");
+      expect(teeth!.carelessness, c.name).toBe("too loud");
       expect(teeth!.rate, c.name).toBeGreaterThanOrEqual(0.95);
       expect(teeth!.failures.bonk, c.name).toBeGreaterThanOrEqual(0.9 * teeth!.tries);
     }
@@ -93,10 +93,10 @@ describe("a careless plan", () => {
     expect(moves[2]!.linger).toBeGreaterThan(1.5);
   });
 
-  it("full voice turns every jump up to Thrust 1; too soft aims each 6 dB lower", () => {
+  it("too loud turns every jump up to Thrust 1; too soft aims each 6 dB lower", () => {
     // A haul's talking voice is no jump: it is left as it is.
     const thrusts = (p: Plan) => p.moves.map((m) => Math.round(m.thrust * 100) / 100);
-    expect(thrusts(careless("full voice", plan, HUMAN_MODEL, flat).plan)).toEqual([1, 0.35, 1]);
+    expect(thrusts(careless("too loud", plan, HUMAN_MODEL, flat).plan)).toEqual([1, 0.35, 1]);
     expect(thrusts(careless("too soft", plan, HUMAN_MODEL, flat).plan)).toEqual([0.4, 0.35, 0.5]);
   });
 });
