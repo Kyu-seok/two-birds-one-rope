@@ -218,7 +218,7 @@ function bothStanding(birds: PerBird<BirdState>): boolean {
 }
 
 /** Just off a ledge, a Bird can still jump: its own voice reaches the server a round trip late (ADR 0002). */
-function inLedgeGrace(b: BirdState): boolean {
+export function inLedgeGrace(b: BirdState): boolean {
   return !b.grounded && !b.jumped && b.airTime < PHYSICS.ledgeGraceSeconds;
 }
 

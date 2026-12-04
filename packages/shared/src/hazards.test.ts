@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TICK_HZ } from "./messages.ts";
 import { courseOf, fixedCourse, type Course, type Span } from "./course.ts";
-import { PHYSICS, initialWorld, stepWorld, type Thrusts, type WorldState } from "./physics.ts";
+import { initialWorld, stepWorld, type Thrusts, type WorldState } from "./physics.ts";
 
 const TICK = 1 / TICK_HZ;
 const SILENT: Thrusts = { pink: 0, blue: 0 };

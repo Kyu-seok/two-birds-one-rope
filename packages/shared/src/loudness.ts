@@ -18,7 +18,7 @@ export const SENSITIVITY_MIN = 1;
 export const SENSITIVITY_MAX = 10;
 export const SENSITIVITY_DEFAULT = 6;
 /** How many dB of voice span the whole Thrust range. */
-const RANGE_WIDTH_DB = 20;
+export const RANGE_WIDTH_DB = 20;
 
 /**
  * Sensitivity 1 needs a firm voice (full at −22 dB); 6 is a normal speaking voice
