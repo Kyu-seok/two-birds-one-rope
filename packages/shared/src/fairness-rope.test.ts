@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { PIECES, type Piece } from "./course.ts";
-import { CEILING_CHECKS, FLAWLESS, checkPiece, fairnessReport, type PieceCheck } from "./fairness.ts";
-import { ROPE_CHECKS } from "./fairness-rope.ts";
+import { checkPiece } from "./fairness.ts";
+import { fairnessReport } from "./fairness-report.ts";
+import type { PieceCheck } from "./fairness-types.ts";
+import { FLAWLESS } from "./human-model.ts";
+import { CEILING_CHECKS, ROPE_CHECKS } from "./piece-checks.ts";
 
 const check = (name: string): PieceCheck => ROPE_CHECKS.find((c) => c.name === name)!;
 const moves = (name: string, c: PieceCheck = check(name)) => checkPiece(c, { model: FLAWLESS, tries: 1 }).plan?.moves.map((m) => `${m.kind} ${m.edge}`);

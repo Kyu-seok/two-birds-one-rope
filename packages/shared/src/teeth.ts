@@ -1,5 +1,5 @@
 import type { Piece } from "./course.ts";
-import type { Failure, HumanModel, Move, Plan } from "./fairness.ts";
+import type { Carelessness, HumanModel, Move, Plan, Tally, Teeth } from "./fairness-types.ts";
 import { RANGE_WIDTH_DB } from "./loudness.ts";
 import { PHYSICS } from "./physics.ts";
 
@@ -7,8 +7,6 @@ import { PHYSICS } from "./physics.ts";
  * Teeth (ADR 0009): each Piece names the carelessness it exists to punish, and careless pairs of
  * Human Models, following the careful plan with that one flaw added, must fail it most of the time.
  */
-export type Carelessness = "full voice" | "too soft" | "ignoring timing" | "one Bird alone";
-
 /**
  * The one place each Piece names its carelessness, by name. `null`: the Piece punishes nothing (a
  * rest, or the Opening, which teaches). A Piece missing here is an error.
@@ -39,14 +37,6 @@ export function carelessnessOf(piece: Piece): Carelessness | null {
   return named;
 }
 
-/** How careless pairs did: the share that failed, and how. */
-export interface Teeth {
-  carelessness: Carelessness;
-  rate: number;
-  tries: number;
-  failures: Record<Failure, number>;
-}
-
 /** How far under the careful aim a too-soft voice's jumps are, in dB. */
 const TOO_SOFT_DB = 6;
 
@@ -54,13 +44,13 @@ const TOO_SOFT_DB = 6;
  * The careful plan and Human Model with one carelessness added. Each works on any kind of move:
  * - full voice: every jump-level Thrust a move aims at becomes 1;
  * - too soft: every jump-level Thrust is aimed `TOO_SOFT_DB` lower;
- * - ignoring timing: every move of a waiting kind is dropped; on crumbling ground, the pair lingers
- *   on each crumbling platform longer than it holds before hopping off it;
+ * - ignoring timing: no move waits for the calm or the platform; on crumbling ground, the pair
+ *   lingers on each crumbling platform longer than it holds before hopping off it;
  * - one Bird alone: one Bird sets off and makes its moves without waiting, while its partner hangs back.
  */
 export function careless(carelessness: Carelessness, plan: Plan, model: HumanModel, piece: Piece): { plan: Plan; model: HumanModel } {
   const aim = (to: (thrust: number) => number): Plan => ({
-    moves: plan.moves.map((m) => ("thrust" in m && typeof m.thrust === "number" && m.thrust >= PHYSICS.jumpThreshold ? { ...m, thrust: to(m.thrust) } : m)),
+    moves: plan.moves.map((m) => (m.thrust >= PHYSICS.jumpThreshold ? { ...m, thrust: to(m.thrust) } : m)),
   });
   switch (carelessness) {
     case "full voice":
@@ -68,7 +58,7 @@ export function careless(carelessness: Carelessness, plan: Plan, model: HumanMod
     case "too soft":
       return { plan: aim((t) => Math.max(0, t - TOO_SOFT_DB / RANGE_WIDTH_DB)), model };
     case "ignoring timing":
-      return { plan: { moves: plan.moves.filter((m) => !WAITING_KINDS.has(m.kind)).map(withoutWait).map((m) => lingering(piece, m)) }, model };
+      return { plan: { moves: plan.moves.map(withoutWait).map((m) => lingering(piece, m)) }, model };
     case "one Bird alone":
       return { plan, model: { ...model, hangsBackSeconds: HANG_BACK_SECONDS } };
   }
@@ -90,9 +80,6 @@ function lingering(piece: Piece, m: Move): Move {
 /** How much longer than a crumbling platform holds a lingering pair stays on it (s). */
 const LINGER_MORE = 0.5;
 
-/** Move kinds that only wait for the right moment; ignoring timing skips them. */
-const WAITING_KINDS: ReadonlySet<string> = new Set(["wait"]);
-
 /** Long enough for the other Bird to reach the first edge and jump before its partner sets off. */
 const HANG_BACK_SECONDS = 3;
 
@@ -104,7 +91,7 @@ export function teethFor(
   piece: Piece,
   plan: Plan,
   model: HumanModel,
-  play: (plan: Plan, model: HumanModel) => { rate: number; tries: number; failures: Record<Failure, number> },
+  play: (plan: Plan, model: HumanModel) => Tally,
 ): Teeth | null {
   const carelessness = carelessnessOf(piece);
   if (!carelessness) return null;

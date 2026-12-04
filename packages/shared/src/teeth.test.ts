@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { PIECES } from "./course.ts";
 import { OPENING } from "./opening.ts";
-import { CEILING_CHECKS, HUMAN_MODEL, checkPiece, fairnessReport, type Hop, type Move, type PieceCheck, type Plan } from "./fairness.ts";
+import { checkPiece } from "./fairness.ts";
+import { fairnessReport } from "./fairness-report.ts";
+import type { Hop, Move, PieceCheck, Plan } from "./fairness-types.ts";
+import { HUMAN_MODEL } from "./human-model.ts";
+import { CEILING_CHECKS } from "./piece-checks.ts";
 import { careless, carelessnessOf } from "./teeth.ts";
 
 const catalogCheck = (name: string): PieceCheck => ({ name, piece: PIECES.find((p) => p.name === name)! });
@@ -68,11 +72,7 @@ describe("Teeth: careless pairs fail", { timeout: 30_000 }, () => {
 
 describe("a careless plan", () => {
   const flat = PIECES.find((p) => p.name === "flat walk")!;
-  const plan: Plan = { moves: [{ kind: "hop", edge: 4, thrust: 0.7 }, { kind: "wait" } as unknown as Move, { kind: "hop", edge: 8, thrust: 0.8 }] };
-
-  it("ignoring timing drops the moves that only wait, and keeps the rest", () => {
-    expect(careless("ignoring timing", plan, HUMAN_MODEL, flat).plan.moves.map((m) => m.kind)).toEqual(["hop", "hop"]);
-  });
+  const plan: Plan = { moves: [{ kind: "hop", edge: 4, thrust: 0.7 }, { kind: "haul", edge: 6, thrust: 0.35 }, { kind: "hop", edge: 8, thrust: 0.8 }] };
 
   it("ignoring timing hops without waiting for the calm or the platform", () => {
     const waiting: Plan = { moves: [{ kind: "hop", edge: 5, thrust: 0.9, wait: "calm" }, { kind: "hop", edge: 7.6, thrust: 0.9, wait: "near", inStep: true }] };
@@ -94,9 +94,10 @@ describe("a careless plan", () => {
   });
 
   it("full voice turns every jump up to Thrust 1; too soft aims each 6 dB lower", () => {
-    const thrusts = (p: Plan) => p.moves.map((m) => ("thrust" in m ? m.thrust : null));
-    expect(thrusts(careless("full voice", plan, HUMAN_MODEL, flat).plan)).toEqual([1, null, 1]);
-    expect(thrusts(careless("too soft", plan, HUMAN_MODEL, flat).plan).map((t) => t && Math.round(t * 100) / 100)).toEqual([0.4, null, 0.5]);
+    // A haul's talking voice is no jump: it is left as it is.
+    const thrusts = (p: Plan) => p.moves.map((m) => Math.round(m.thrust * 100) / 100);
+    expect(thrusts(careless("full voice", plan, HUMAN_MODEL, flat).plan)).toEqual([1, 0.35, 1]);
+    expect(thrusts(careless("too soft", plan, HUMAN_MODEL, flat).plan)).toEqual([0.4, 0.35, 0.5]);
   });
 });
 

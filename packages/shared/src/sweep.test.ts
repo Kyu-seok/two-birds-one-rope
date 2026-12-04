@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PIECES } from "./course.ts";
-import { CEILING_CHECKS, FLAWLESS, type PieceCheck } from "./fairness.ts";
+import type { PieceCheck } from "./fairness-types.ts";
+import { FLAWLESS } from "./human-model.ts";
+import { CEILING_CHECKS } from "./piece-checks.ts";
 import { findCheck, settingsOf, sweep, sweepReport } from "./sweep.ts";
 
 const named = (name: string) => PIECES.find((p) => p.name === name)!;

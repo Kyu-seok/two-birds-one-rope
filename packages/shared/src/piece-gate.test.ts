@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PIECES, type Piece } from "./course.ts";
-import { checkOpening, checkPiece, type CheckResult } from "./fairness.ts";
+import { checkPiece } from "./fairness.ts";
+import type { CheckResult } from "./fairness-types.ts";
+import { checkOpening } from "./piece-checks.ts";
 import { OPENING } from "./opening.ts";
 import { carelessnessOf } from "./teeth.ts";
 import { thresholdsFor } from "./thresholds.ts";

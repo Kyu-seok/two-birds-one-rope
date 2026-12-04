@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_CHECKS, FAILURES, FLAWLESS, HUMAN_MODEL, OPENING_CHECKS, PIECE_CHECKS, checkOpening, checkPiece, fairnessReport, type Hop, type PieceCheck } from "./fairness.ts";
+import { checkPiece } from "./fairness.ts";
+import { fairnessReport } from "./fairness-report.ts";
+import { FAILURES, type Hop, type PieceCheck } from "./fairness-types.ts";
+import { FLAWLESS, HUMAN_MODEL } from "./human-model.ts";
+import { CEILING_CHECKS, OPENING_CHECKS, PIECE_CHECKS, checkOpening } from "./piece-checks.ts";
 import type { Piece } from "./course.ts";
 import { OPENING, OPENING_START } from "./opening.ts";
 

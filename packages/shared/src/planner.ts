@@ -1,5 +1,5 @@
 import type { Piece, Span } from "./course.ts";
-import type { Hop, PieceCheck, Plan } from "./fairness.ts";
+import type { Hop, PieceCheck, PlanShape, Wait } from "./fairness-types.ts";
 import { isBlowing, motionOffset } from "./hazards.ts";
 
 /**
@@ -9,16 +9,6 @@ import { isBlowing, motionOffset } from "./hazards.ts";
  * platform near, the partner ready) and hop at an aimed Thrust, together or in step a spot apart.
  * No Piece has a plan written for it by hand; `checkPiece` plays each and keeps the best.
  */
-
-/** What a pair waits for at an edge before hopping, besides each other. */
-export type Wait =
-  /** The calm between gusts, with enough of it left to hop across. */
-  | "calm"
-  /** The gap to the next ground near its narrowest: a moving platform close. */
-  | "near";
-
-/** One way of crossing a Piece, at any Thrust: every hop aims at `thrust`. */
-export type PlanShape = (thrust: number) => Plan;
 
 /** How long the calm must still last when a pair decides to hop into it (s). */
 const CALM_LEFT = 1;
@@ -61,18 +51,24 @@ export function planShapes(check: PieceCheck): PlanShape[] {
 
 /** The gaps and steps up along a Piece, in order. A pit or dip (ground below 0) is hopped over like a gap. */
 function obstaclesOf(p: Piece): Obstacle[] {
-  const walkable = p.ground.filter((s) => s.height >= 0).sort((a, b) => a.from - b.from);
   const obstacles: Obstacle[] = [];
-  for (let i = 1; i < walkable.length; i++) {
-    const a = walkable[i - 1]!;
-    const b = walkable[i]!;
-    if (b.from <= a.to + 1e-9 && b.height <= a.height) continue;
+  for (const a of p.ground.filter((s) => s.height >= 0).sort((a, b) => a.from - b.from)) {
+    const b = groundPast(p, a.to);
+    if (!b || (b.from <= a.to + 1e-9 && b.height <= a.height)) continue;
     const o: Obstacle = { edge: a.to, from: a, onto: b };
     if (a.move || b.move) o.wait = "near";
     else if ((p.gusts ?? []).some((g) => g.push < 0 && g.on < g.period && g.from < b.from + 1 && g.to > a.to - 1)) o.wait = "calm";
     obstacles.push(o);
   }
   return obstacles;
+}
+
+/**
+ * The first ground (at or above level 0, not a pit's floor) starting at or after `x`: the ground
+ * past a gap that starts at `x`, or the step up there.
+ */
+export function groundPast(p: Piece, x: number): Span | undefined {
+  return p.ground.filter((s) => s.height >= 0 && s.from >= x - 1e-9).reduce<Span | undefined>((first, s) => (!first || s.from < first.from ? s : first), undefined);
 }
 
 /** The span a move hops from. */

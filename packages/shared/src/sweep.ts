@@ -1,6 +1,10 @@
 import { PIECES, type Gust, type Piece, type Span } from "./course.ts";
-import { CEILING_CHECKS, checkPiece, type CheckOptions, type CheckResult, type PieceCheck } from "./fairness.ts";
+import { checkPiece } from "./fairness.ts";
+import { formatTable, percent, resultCells } from "./fairness-report.ts";
+import type { CheckOptions, CheckResult, PieceCheck } from "./fairness-types.ts";
 import { OPENING } from "./opening.ts";
+import { CEILING_CHECKS } from "./piece-checks.ts";
+import { groundPast } from "./planner.ts";
 import { thresholdsFor, type Thresholds } from "./thresholds.ts";
 
 /**
@@ -39,14 +43,15 @@ export function settingsOf(piece: Piece): Setting[] {
     ground: p.ground.map((s, j) => (j === i ? change(s, value) : s)),
   });
 
+  // A gap: from the end of one ground span to the ground past it.
   const gaps = piece.ground.flatMap((s, i) => {
-    const next = piece.ground[i + 1];
-    return next && next.from > s.to + 1e-9 ? [i] : [];
+    const past = s.height >= 0 ? groundPast(piece, s.to) : undefined;
+    return past && past.from > s.to + 1e-9 ? [[i, piece.ground.indexOf(past)] as const] : [];
   });
-  gaps.forEach((i, n) => {
+  gaps.forEach(([i, j], n) => {
     const gap = numbered("gap", n, gaps.length);
     add(`${gap}.from`, piece.ground[i]!.to, METERS, ground(i, (s, to) => ({ ...s, to })));
-    add(`${gap}.to`, piece.ground[i + 1]!.from, METERS, ground(i + 1, (s, from) => ({ ...s, from })));
+    add(`${gap}.to`, piece.ground[j]!.from, METERS, ground(j, (s, from) => ({ ...s, from })));
   });
 
   piece.ground.forEach((s, i) => {
@@ -115,9 +120,7 @@ export interface SweepOptions extends CheckOptions {
  * are, for one the Piece doesn't have.
  */
 export function sweep(check: PieceCheck, settingName: string, options: SweepOptions = {}): Sweep {
-  const settings = settingsOf(check.piece);
-  const setting = settings.find((s) => s.name === settingName);
-  if (!setting) throw new Error(`"${check.name}" has no setting "${settingName}". Its settings: ${settings.map((s) => s.name).join(", ")}`);
+  const setting = settingOf(check, settingName);
   const { values = Array.from({ length: 11 }, (_, i) => round(setting.value + (i - 5) * setting.step)), ...checkOptions } = options;
   const thresholds = thresholdsFor(check.piece);
   const rows = values.flatMap((value): SweepRow[] => {
@@ -127,6 +130,15 @@ export function sweep(check: PieceCheck, settingName: string, options: SweepOpti
     return [{ value, result, ...meets(result, thresholds) }];
   });
   return { check, setting, thresholds, rows };
+}
+
+/** The setting of `check`'s Piece called `name`. Throws, naming the settings there are, for one it doesn't have. */
+export function settingOf(check: PieceCheck, name: string | undefined): Setting {
+  const settings = settingsOf(check.piece);
+  const setting = settings.find((s) => s.name === name);
+  if (setting) return setting;
+  const what = name === undefined ? "Name a setting to vary." : `"${check.name}" has no setting "${name}".`;
+  throw new Error(`${what} Its settings: ${settings.map((s) => s.name).join(", ")}`);
 }
 
 /** Whether `result` meets `thresholds`: Fair, and with Teeth unless it need not punish anything. */
@@ -164,27 +176,13 @@ export function findCheck(name: string): PieceCheck {
 
 /** A table of a sweep, one row per value, for `npm run fairness -- "<piece>" --vary <setting>`. */
 export function sweepReport({ check, setting, thresholds, rows }: Sweep): string {
-  const percent = (x: number) => `${Math.round(x * 100)}%`;
   const teethNeeded = thresholds.teeth === null ? "no Teeth needed" : `Teeth at least ${percent(thresholds.teeth)}`;
   const heading = `${check.name} (${check.piece.tier}), varying ${setting.name}: Fair at least ${percent(thresholds.fair)}, ${teethNeeded}.`;
   const table = [[setting.name, "Fair", "Teeth", "Aim", "Thrust window", "Passes both"]];
   for (const { value, result, fair, teeth } of rows) {
     const shown = value.toFixed(2) + (Math.abs(value - setting.value) < 1e-9 ? " (now)" : "");
     const verdict = fair && teeth ? "YES" : `no: ${[!fair && "not Fair", !teeth && "no Teeth"].filter(Boolean).join(", ")}`;
-    if (!result.plan || !result.thrustWindow) {
-      table.push([shown, "no plan crosses it", "", "", "", verdict]);
-      continue;
-    }
-    const w = result.thrustWindow;
-    table.push([
-      shown,
-      percent(result.fair.rate),
-      result.teeth ? `${percent(result.teeth.rate)} ${result.teeth.carelessness}` : "none",
-      result.plan.moves[0]?.thrust.toFixed(2) ?? "",
-      `${w.from.toFixed(2)}–${w.to.toFixed(2)}, ${w.db.toFixed(1)} dB`,
-      verdict,
-    ]);
+    table.push(result.plan ? [shown, ...resultCells(result), verdict] : [shown, "no plan crosses it", "", "", "", verdict]);
   }
-  const widths = table[0]!.map((_, i) => Math.max(...table.map((row) => row[i]!.length)));
-  return [heading, "", ...table.map((row) => row.map((cell, i) => cell.padEnd(widths[i]!)).join("  ").trimEnd())].join("\n");
+  return [heading, "", ...formatTable(table)].join("\n");
 }
