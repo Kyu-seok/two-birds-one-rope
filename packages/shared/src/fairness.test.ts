@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CEILING_CHECKS, FAILURES, FLAWLESS, HUMAN_MODEL, checkPiece, fairnessReport, type PieceCheck } from "./fairness.ts";
+import { CEILING_CHECKS, FAILURES, FLAWLESS, HUMAN_MODEL, PIECE_CHECKS, checkPiece, fairnessReport, type PieceCheck } from "./fairness.ts";
 
 const check = (name: string): PieceCheck => CEILING_CHECKS.find((c) => c.name === name)!;
 
@@ -80,5 +80,34 @@ describe("the fairness report", () => {
     const result = checkPiece(wall, { tries: 5 });
     expect(result.plan).toBeNull();
     expect(fairnessReport([result])).toMatch(/wall.*no plan/);
+  });
+});
+
+describe("planning the timing and going-together Pieces", () => {
+  const planned = (name: string): PieceCheck => PIECE_CHECKS.find((c) => c.name === name)!;
+
+  it("checks every Easy Piece and the Medium and Hard Pieces crossed by timing and going together", () => {
+    expect(PIECE_CHECKS.map((c) => c.name)).toEqual([
+      "flat walk",
+      "small gap",
+      "gap",
+      "steps",
+      "step",
+      "low ceiling",
+      "opening roof",
+      "together gap",
+      "crumbling platforms",
+      "ceiling gap",
+      "moving platform",
+      "gusts",
+      "narrow pillars",
+      "ceiling run",
+    ]);
+  });
+
+  it.each(PIECE_CHECKS.map((c) => c.name))("finds a plan that crosses %s every time when the Human Models have no flaws", (name) => {
+    const result = checkPiece(planned(name), { model: FLAWLESS, tries: 3 });
+    expect(result.plan).not.toBeNull();
+    expect(result.fair.rate).toBe(1);
   });
 });

@@ -1,9 +1,9 @@
 /** `npm run fairness`: checks the Pieces with pairs of Human Models (ADR 0009) and prints the report. */
-import { CEILING_CHECKS, HUMAN_MODEL, checkPiece, fairnessReport } from "./fairness.ts";
+import { PIECE_CHECKS, HUMAN_MODEL, checkPiece, fairnessReport } from "./fairness.ts";
 
 const tries = 200;
 const seed = 1;
 console.log(`Each Piece played ${tries} times per plan by pairs of Human Models (seed ${seed}):`);
 console.log(`  lag ${HUMAN_MODEL.lagSeconds.join("–")} s, jump peak off by ±${HUMAN_MODEL.voicePeakErrorDb} dB (1 sd), reaction ${HUMAN_MODEL.reactionSeconds} s, partner up to ${HUMAN_MODEL.outOfStepSeconds} s out of step.`);
 console.log(`  Aim: the Thrust the best plan jumps at. Thrust window: the Thrusts a flawless pair crosses with.\n`);
-console.log(fairnessReport(CEILING_CHECKS.map((c) => checkPiece(c, { tries, seed }))));
+console.log(fairnessReport(PIECE_CHECKS.map((c) => checkPiece(c, { tries, seed }))));

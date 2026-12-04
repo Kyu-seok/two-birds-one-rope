@@ -4,6 +4,8 @@ import { RANGE_WIDTH_DB } from "./loudness.ts";
 import { TICK_HZ } from "./messages.ts";
 import { OPENING } from "./opening.ts";
 import { PHYSICS, initialWorld, stepWorld, type WorldState } from "./physics.ts";
+import { edgeAt, planShapes, waitOver, type PlanShape, type Wait } from "./planner.ts";
+import { isBlowing } from "./hazards.ts";
 
 /**
  * Checking Pieces with Human Models (ADR 0009): a Piece is played many times by pairs of simulated
@@ -59,6 +61,19 @@ export const CEILING_CHECKS: readonly PieceCheck[] = [
 ];
 
 /**
+ * Every Piece `npm run fairness` checks, in the catalog's order: the Easy Pieces, the Opening's
+ * roof, and the Medium and Hard Pieces crossed by timing and going together.
+ */
+export const PIECE_CHECKS: readonly PieceCheck[] = [
+  ...["flat walk", "small gap", "gap", "steps", "step"].map((name) => ({ name, piece: piece(name) })),
+  ...CEILING_CHECKS.slice(0, 2),
+  ...["together gap", "crumbling platforms"].map((name) => ({ name, piece: piece(name) })),
+  CEILING_CHECKS[2]!,
+  ...["moving platform", "gusts", "narrow pillars"].map((name) => ({ name, piece: piece(name) })),
+  CEILING_CHECKS[3]!,
+];
+
+/**
  * One macro-action of a plan. A hop: both Birds walk to `edge` and go quiet there; once both are
  * there, they hop it together, each aiming its voice's peak at `thrust`.
  */
@@ -66,6 +81,10 @@ export interface Move {
   kind: "hop";
   edge: number;
   thrust: number;
+  /** In step, a spot apart: the Bird in front hops once its partner is ready a spot behind, and its partner hops onto the spot it left. */
+  inStep?: boolean;
+  /** Also wait at the edge for this before hopping. */
+  wait?: Wait;
 }
 
 /** What a pair of players sets out to do, move by move, in the Piece's meters. */
@@ -81,10 +100,16 @@ export type Failure =
   | "short"
   /** ...flying past it, into the next gap. */
   | "overshoot"
+  /** ...standing on, or landing where, a crumbling platform gave way. */
+  | "crumbled"
+  /** ...jumping while a gust blew it back. */
+  | "blown back"
+  /** ...jumping while its partner stayed behind, so the Rope held it short. */
+  | "left behind"
   /** Nobody dropped, but the pair never got across in time. */
   | "stuck";
 
-export const FAILURES: readonly Failure[] = ["bonk", "short", "overshoot", "stuck"];
+export const FAILURES: readonly Failure[] = ["bonk", "short", "overshoot", "crumbled", "blown back", "left behind", "stuck"];
 
 export interface CheckOptions {
   model?: HumanModel;
@@ -98,7 +123,7 @@ export interface CheckResult {
   tier: Tier;
   /** The best plan found, or null if not even a flawless pair crosses with any. */
   plan: Plan | null;
-  /** The Thrusts a flawless pair crosses with, and how wide that is in dB of voice. */
+  /** The Thrusts a flawless pair crosses with, and how wide that is in dB of voice; null for a plan with no hops. */
   thrustWindow: { from: number; to: number; db: number } | null;
   /** How careful pairs of Human Models do with the best plan. */
   fair: { rate: number; tries: number; failures: Record<Failure, number> };
@@ -109,29 +134,48 @@ const THRUSTS = Array.from({ length: 41 }, (_, i) => Math.round((PHYSICS.jumpThr
 
 /**
  * Plays `check` with pairs of Human Models, `tries` times per plan, from a fixed seed: the same
- * options always give the same result. Finds the plan that crosses most often.
+ * options always give the same result. Of the plans the planner puts together that a flawless
+ * pair crosses, keeps the one careful pairs cross most often at the middle of its Thrust window,
+ * then finds the Thrust they cross it most often with.
  */
 export function checkPiece(check: PieceCheck, options: CheckOptions = {}): CheckResult {
   const { model = HUMAN_MODEL, tries = 200, seed = 1 } = options;
   const course = courseWith(check.piece);
-  const crosses = THRUSTS.filter((t) => playTry(check, course, planFor(check, t), FLAWLESS, seededRandom(seed)) === "crossed");
-  const window = widestRun(crosses);
   const result = { name: check.name, tier: check.piece.tier };
-  if (!window) return { ...result, plan: null, thrustWindow: null, fair: { rate: 0, tries: 0, failures: noFailures() } };
+  const noPlan = { ...result, plan: null, thrustWindow: null, fair: { rate: 0, tries: 0, failures: noFailures() } };
+  const crosses = (plan: Plan) => playTry(check, course, plan, FLAWLESS, seededRandom(seed)) === "crossed";
+  const fairFor = (plan: Plan) => monteCarlo(check, course, plan, model, tries, seed);
 
-  const middle = (window.from + window.to) / 2;
-  const candidates = THRUSTS.filter((t) => t >= window.from && t <= window.to).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+  const shapes = planShapes(check);
+  if (shapes[0]!(1).moves.length === 0) {
+    // Nothing to hop: walking across is the plan, at any Thrust.
+    const plan = shapes[0]!(1);
+    return crosses(plan) ? { ...result, plan, thrustWindow: null, fair: fairFor(plan) } : noPlan;
+  }
+
+  let chosen: { shape: PlanShape; window: { from: number; to: number }; candidates: number[]; rate: number } | undefined;
+  for (const shape of shapes) {
+    const window = widestRun(THRUSTS.filter((t) => crosses(shape(t))));
+    if (!window) continue;
+    const middle = (window.from + window.to) / 2;
+    const candidates = THRUSTS.filter((t) => t >= window.from && t <= window.to).sort((a, b) => Math.abs(a - middle) - Math.abs(b - middle));
+    const { rate } = fairFor(shape(candidates[0]!));
+    if (!chosen || rate > chosen.rate) chosen = { shape, window, candidates, rate };
+  }
+  if (!chosen) return noPlan;
+
   let best: { plan: Plan; fair: CheckResult["fair"] } | undefined;
-  for (const t of candidates) {
-    const plan = planFor(check, t);
-    const fair = monteCarlo(check, course, plan, model, tries, seed);
+  for (const t of chosen.candidates) {
+    const plan = chosen.shape(t);
+    const fair = fairFor(plan);
     if (!best || fair.rate > best.fair.rate) best = { plan, fair };
   }
+  const { window } = chosen;
   return { ...result, plan: best!.plan, thrustWindow: { ...window, db: (window.to - window.from) * RANGE_WIDTH_DB }, fair: best!.fair };
 }
 
 function noFailures(): Record<Failure, number> {
-  return { bonk: 0, short: 0, overshoot: 0, stuck: 0 };
+  return { bonk: 0, short: 0, overshoot: 0, crumbled: 0, "blown back": 0, "left behind": 0, stuck: 0 };
 }
 
 function monteCarlo(check: PieceCheck, course: Course, plan: Plan, model: HumanModel, tries: number, seed: number): CheckResult["fair"] {
@@ -155,15 +199,6 @@ function widestRun(crosses: readonly number[]): { from: number; to: number } | n
     if (!best || crosses[i]! - crosses[start]! > best.to - best.from) best = { from: crosses[start]!, to: crosses[i]! };
   }
   return best;
-}
-
-/** The plan for a stretch: hop every gap in it together, aiming at `thrust`. */
-function planFor(check: PieceCheck, thrust: number): Plan {
-  const { from, to } = stretch(check);
-  // A pit or dip (ground below 0) is jumped over like a gap.
-  const walkable = check.piece.ground.filter((s) => s.height >= 0).sort((a, b) => a.from - b.from);
-  const edges = walkable.slice(1).flatMap((s, i) => (s.from > walkable[i]!.to + 1e-9 ? [walkable[i]!.to] : []));
-  return { moves: edges.filter((e) => e >= from && e < to).map((edge) => ({ kind: "hop", edge, thrust })) };
 }
 
 function stretch(check: PieceCheck): { from: number; to: number } {
@@ -194,13 +229,15 @@ interface Player {
   lag: number;
   /** Extra wait before a move made together, if it is the partner out of step. */
   late: number;
-  /** How far its voice's peak misses, in dB, for each move. */
+  /** How far its voice's peak misses, in dB, for each hop. */
   errorsDb: number[];
-  move: number;
+  /** How many hops it has made. */
+  hops: number;
   /** Run time at which it starts the move it is waiting at. */
   goAt: number | null;
-  /** The tick its hop's voice started. */
+  /** The tick its hop's voice started, and the move it is. */
   hupFrom: number | null;
+  hup?: Move;
 }
 
 /** Plays `plan` once with a pair of Human Models whose flaws are drawn from `random`. */
@@ -213,7 +250,7 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
     lag: Math.round((model.lagSeconds[0] + random() * (model.lagSeconds[1] - model.lagSeconds[0])) * TICK_HZ),
     late: bird === lateBird ? outOfStep : 0,
     errorsDb: plan.moves.map(() => normal() * model.voicePeakErrorDb),
-    move: 0,
+    hops: 0,
     goAt: null,
     hupFrom: null,
   });
@@ -222,8 +259,10 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
   const w0 = initialWorld();
   const history: WorldState[] = [{ ...w0, birds: { pink: { ...w0.birds.pink, x: from - 3 }, blue: { ...w0.birds.blue, x: from - 2 } } }];
   const bonked: PerBird<boolean> = { pink: false, blue: false };
+  const blown: PerBird<boolean> = { pink: false, blue: false };
   const tookOff: PerBird<number> = { pink: from - 3, blue: from - 2 };
-  const seconds = 8 + 3 * plan.moves.length;
+  // Time to walk and hop, and to wait for a calm or a platform at each edge that asks it.
+  const seconds = 8 + 3 * plan.moves.length + 6 * plan.moves.filter((m) => m.wait).length;
 
   for (let i = 1; i <= seconds * TICK_HZ; i++) {
     const thrust = { pink: voice("pink", i), blue: voice("blue", i) };
@@ -233,13 +272,17 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
       const b = w.birds[bird];
       if (b.grounded) {
         bonked[bird] = false;
+        blown[bird] = false;
         tookOff[bird] = b.x;
-      } else if (check.piece.ceilings.some((c) => b.x > c.from && b.x < c.to && Math.abs(b.y + PHYSICS.birdHeight - c.height) < 1e-6)) {
+        continue;
+      }
+      if ((check.piece.gusts ?? []).some((g) => g.push < 0 && b.x >= g.from && b.x <= g.to && isBlowing(g, w.time))) blown[bird] = true;
+      if (check.piece.ceilings.some((c) => b.x > c.from && b.x < c.to && Math.abs(b.y + PHYSICS.birdHeight - c.height) < 1e-6)) {
         bonked[bird] = true;
       }
     }
     const dropped = BIRDS.find((bird) => w.birds[bird].y < 0);
-    if (dropped) return bonked[dropped] ? "bonk" : shortOrOver(check.piece, tookOff[dropped], w.birds[dropped].x);
+    if (dropped) return bonked[dropped] ? "bonk" : whyDropped(check.piece, w, dropped, tookOff[dropped], blown[dropped]);
     if (BIRDS.every((bird) => w.birds[bird].grounded && w.birds[bird].x > to)) return "crossed";
   }
   return "stuck";
@@ -248,30 +291,52 @@ function playTry(check: PieceCheck, course: Course, plan: Plan, model: HumanMode
   function voice(bird: Bird, i: number): number {
     const me = players[bird];
     const now = history[i - 1]!.time;
-    const move = plan.moves[me.move];
-    if (me.hupFrom !== null && move) {
+    if (me.hupFrom !== null && me.hup) {
       const k = i - me.hupFrom;
-      const peak = Math.min(1, Math.max(0, move.thrust + me.errorsDb[me.move]! / RANGE_WIDTH_DB));
+      const peak = Math.min(1, Math.max(0, me.hup.thrust + me.errorsDb[me.hops % me.errorsDb.length]! / RANGE_WIDTH_DB));
       if (k < model.riseTicks) return (peak * (k + 1)) / model.riseTicks;
       if (k < model.riseTicks + HOLD_TICKS) return peak;
       me.hupFrom = null;
       me.goAt = null;
-      me.move++;
+      me.hops++;
       return 0;
     }
     const seen = history[Math.max(0, i - 1 - me.lag)]!;
     const self = seen.birds[bird];
     if (!self.grounded) return 0;
+    // The next edge ahead of a Bird, as this player sees it.
+    const edge = (k: number) => edgeAt(check.piece, plan.moves[k]!, seen.time);
+    const next = (x: number) => {
+      const k = plan.moves.findIndex((_, j) => x < edge(j));
+      return k < 0 ? plan.moves.length : k;
+    };
+    const ready = (x: number, k: number) => k < plan.moves.length && x >= edge(k) - STOP;
+    const m = next(self.x);
+    const move = plan.moves[m];
     if (!move) return WALK;
-    if (self.x < move.edge - STOP) return WALK;
-    // Quiet at the edge. Once both are seen there, hop, a reaction later.
+    if (!ready(self.x, m)) return WALK;
+    // Quiet at the edge. Once the partner is seen ready (and the calm or the platform is there), hop, a reaction later.
     const partner = seen.birds[partnerOf(bird)];
-    const ready = (x: number) => x >= move.edge - STOP && x < move.edge;
-    if (me.goAt === null && partner.grounded && ready(partner.x) && ready(self.x)) me.goAt = now + model.reactionSeconds + me.late;
+    const pm = next(partner.x);
+    const partnerReady = move.inStep
+      ? (partner.grounded && ready(partner.x, pm) && (pm === m - 1 || (pm === m && self.x >= partner.x))) || pm >= m + 2 || (pm === plan.moves.length && partner.grounded)
+      : partner.grounded && pm === m && ready(partner.x, m);
+    if (me.goAt === null && partnerReady && waitOver(check.piece, move, seen.time)) me.goAt = now + model.reactionSeconds + me.late;
     if (me.goAt === null || now + 1e-9 < me.goAt) return 0;
     me.hupFrom = i;
+    me.hup = move;
     return voice(bird, i);
   }
+}
+
+/** Why `bird` dropped in `w`, having taken off at `tookOff`, `blown` back by a gust on the way. */
+function whyDropped(p: Piece, w: WorldState, bird: Bird, tookOff: number, blown: boolean): Failure {
+  const b = w.birds[bird];
+  const partner = w.birds[partnerOf(bird)];
+  if (partner.grounded && partner.x < b.x && Math.hypot(b.x - partner.x, b.y - partner.y) >= w.ropeLength - 0.05) return "left behind";
+  if (blown) return "blown back";
+  if (p.ground.some((s) => s.crumble && b.x >= s.from && b.x <= s.to)) return "crumbled";
+  return shortOrOver(p, tookOff, b.x);
 }
 
 /** Whether a Bird that took off at `tookOff` and dropped at `x` fell short of the ground past the gap, or flew past it. */
@@ -284,7 +349,7 @@ function shortOrOver(p: Piece, tookOff: number, x: number): Failure {
 export function fairnessReport(results: readonly CheckResult[]): string {
   const rows = [["Piece", "Tier", "Fair", "Aim", "Thrust window", "Most common failure"]];
   for (const r of results) {
-    if (!r.plan || !r.thrustWindow) {
+    if (!r.plan) {
       rows.push([r.name, r.tier, "no plan crosses it", "", "", ""]);
       continue;
     }
@@ -296,7 +361,7 @@ export function fairnessReport(results: readonly CheckResult[]): string {
       r.tier,
       `${Math.round(r.fair.rate * 100)}%`,
       r.plan.moves[0]?.thrust.toFixed(2) ?? "",
-      `${w.from.toFixed(2)}–${w.to.toFixed(2)}, ${w.db.toFixed(1)} dB`,
+      w ? `${w.from.toFixed(2)}–${w.to.toFixed(2)}, ${w.db.toFixed(1)} dB` : "no hops",
       common,
     ]);
   }
