@@ -123,3 +123,17 @@ Every Run a Team has finished, with its Distance and Run End.
 **Top 10**:
 The ten longest Distances across all Teams.
 _Avoid_: Leaderboard, high scores
+
+## Checking Pieces
+
+**Human Model**:
+A simulated player with a real player's flaws: lag, a voice that misses the level it aims for, and reactions that are late and never in step with the partner's. Pieces are checked by pairs of them instead of by people.
+_Avoid_: Bot, AI player, scripted player
+
+**Fair**:
+A Piece is Fair when pairs of Human Models cross it often enough for its Tier.
+_Avoid_: Passable, possible, beatable
+
+**Teeth**:
+A Piece has Teeth when careless pairs of Human Models (too loud, too soft, badly timed, or not together) fail it most of the time. A Piece needs to be both Fair and have Teeth.
+_Avoid_: Challenge, difficulty
