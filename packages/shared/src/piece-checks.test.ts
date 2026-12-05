@@ -18,8 +18,8 @@ describe("the checks the report makes", () => {
     ]);
   });
 
-  it("gate every Piece in the catalog and the whole Opening, not its stretches", () => {
-    expect(GATED_CHECKS.map((c) => c.name)).toEqual([...PIECES.map((p) => p.name), "opening"]);
+  it("gate every Piece in the catalog, the Opening's roof hopped only, and the whole Opening, not its other stretches", () => {
+    expect(GATED_CHECKS.map((c) => c.name)).toEqual([...PIECES.map((p) => p.name), "opening roof (hop only)", "opening"]);
   });
 
   it("cover the Opening from the start line to its end with consecutive stretches: the first hop, the roof, the together gap, the pit", () => {

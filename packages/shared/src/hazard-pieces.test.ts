@@ -310,7 +310,7 @@ describe("Hard: narrow pillars", () => {
 
 describe("Hard: the ceiling run", () => {
   const p = piece("ceiling run");
-  const edges = [4, 6.4, 8.8, 11.2];
+  const edges = [4, 7.4];
 
   it("is crossed by soft, precise hops", () => {
     expect(playPast(p, p.length, hopping(edges.map((edge) => ({ edge, jump: 0.65 }))))).toMatchObject({ fallen: false, dropped: false });
