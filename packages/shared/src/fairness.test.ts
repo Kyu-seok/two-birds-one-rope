@@ -10,6 +10,24 @@ import type { Piece } from "./course.ts";
 const CEILING_CHECKS = ["low ceiling", "opening roof", "ceiling gap", "ceiling run"].map(findCheck);
 const check = findCheck;
 
+/** The ceiling run before #27: three 1 m gaps and 1.4 m landings under a 1.6 m ceiling. */
+const OLD_CEILING_RUN: PieceCheck = {
+  name: "ceiling run",
+  piece: {
+    name: "ceiling run",
+    tier: "hard",
+    length: 17,
+    ground: [
+      { from: 0, to: 4, height: 0 },
+      { from: 5, to: 6.4, height: 0 },
+      { from: 7.4, to: 8.8, height: 0 },
+      { from: 9.8, to: 11.2, height: 0 },
+      { from: 12.2, to: 17, height: 0 },
+    ],
+    ceilings: [{ from: 2.5, to: 14, height: 1.6 }],
+  },
+};
+
 describe("checking the ceiling Pieces with Human Models", () => {
   it("finds a plan that crosses every ceiling Piece every time when the Human Models have no flaws", () => {
     for (const c of CEILING_CHECKS) {
@@ -21,7 +39,7 @@ describe("checking the ceiling Pieces with Human Models", () => {
 
   it("hops each gap of the ceiling run in turn, together", () => {
     const { plan } = checkPiece(check("ceiling run"), { model: FLAWLESS, tries: 1 });
-    expect(plan!.moves.map((m) => m.edge)).toEqual([4, 6.4, 8.8, 11.2]);
+    expect(plan!.moves.map((m) => m.edge)).toEqual([4, 7.4]);
   });
 
   it("gives the same numbers for the same seed, every time", () => {
@@ -41,8 +59,8 @@ describe("checking the ceiling Pieces with Human Models", () => {
     }
   });
 
-  it("finds the ceiling run far from Fair for Hard (40%), as the playtest found", () => {
-    expect(checkPiece(check("ceiling run"), { tries: 40 }).fair.rate).toBeLessThan(0.2);
+  it("finds the ceiling run as it was, three gaps under 1.6 m, far from Fair for Hard (40%), as the playtest found", () => {
+    expect(checkPiece(OLD_CEILING_RUN, { tries: 40 }).fair.rate).toBeLessThan(0.2);
   });
 
   it("puts it down to the voice: lag, reactions and partners out of step alone still cross every ceiling Piece", () => {
@@ -59,17 +77,22 @@ describe("checking the ceiling Pieces with Human Models", () => {
     expect(fair.failures.stuck).toBe(0);
   });
 
-  it("measures the Thrust window in dB of voice: a few dB, the same for the same ceiling and gap", () => {
+  it("measures the Thrust window in dB of voice: a few dB, wider under a higher ceiling over the same gap", () => {
     const low = checkPiece(check("low ceiling"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
-    const roof = checkPiece(check("opening roof"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
-    // Both are a 1 m gap under a 1.8 m ceiling.
-    expect(roof).toEqual(low);
+    const roof = checkPiece(check("opening roof (hop only)"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
+    // Both are a 1 m gap under a ceiling, the Opening's roof the higher: it leaves room for a louder hop.
+    expect(roof.from).toBe(low.from);
+    expect(roof.to).toBeGreaterThan(low.to);
+    // A Full Voice jump still bonks under it.
+    expect(roof.to).toBeLessThan(1);
     expect(low.from).toBe(0.6);
     expect(low.db).toBeGreaterThan(1);
     expect(low.db).toBeLessThan(5);
-    // A lower ceiling leaves less room for a loud jump.
-    const run = checkPiece(check("ceiling run"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
-    expect(run.to).toBeLessThan(low.to);
+    // A lower ceiling leaves less room for a loud jump, a higher one more.
+    const lower = checkPiece(OLD_CEILING_RUN, { model: FLAWLESS, tries: 1 }).thrustWindow!;
+    expect(lower.to).toBeLessThan(low.to);
+    const higher = checkPiece(check("ceiling run"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
+    expect(higher.to).toBeGreaterThan(low.to);
   });
 });
 

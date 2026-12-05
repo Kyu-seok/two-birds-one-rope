@@ -31,20 +31,29 @@ export function openingStretches(opening: Piece): PieceCheck[] {
 
 const opening: PieceCheck = { name: OPENING.name, piece: OPENING, stretches: openingStretches };
 const [openingHop, openingRoof, openingTogetherGap, openingPit] = openingStretches(OPENING);
+const catalog: readonly PieceCheck[] = PIECES.map((piece) => ({ name: piece.name, piece }));
 
-/** Every Piece in the catalog, checked whole, and the whole Opening: what the CI gate holds to their Tier's thresholds. */
-export const GATED_CHECKS: readonly PieceCheck[] = [...PIECES.map((piece) => ({ name: piece.name, piece })), opening];
+/**
+ * The Opening's roof checked by hops alone: the soft hop its hint teaches, for pairs that don't
+ * drop into the dip and climb out. Held to the Opening's bar, like the whole Opening.
+ */
+const openingRoofHopOnly: PieceCheck = { ...openingRoof!, name: "opening roof (hop only)", hopsOnly: true };
+
+/**
+ * What the CI gate holds to their thresholds: every Piece in the catalog, checked whole, the
+ * Opening's roof hopped only, and the whole Opening.
+ */
+export const GATED_CHECKS: readonly PieceCheck[] = [...catalog, openingRoofHopOnly, opening];
 
 /**
  * Every check `npm run fairness` reports, in order: the catalog's Pieces, then the Opening's
- * stretches and the whole Opening. Its roof is also checked by hops alone, to show how tight the
- * soft hop under it is for pairs that don't drop into the dip and climb out (shown, not gated).
+ * stretches (its roof also hopped only) and the whole Opening.
  */
 export const CHECKS: readonly PieceCheck[] = [
-  ...GATED_CHECKS.slice(0, -1),
+  ...catalog,
   openingHop!,
   openingRoof!,
-  { ...openingRoof!, name: "opening roof (hop only)", hopsOnly: true },
+  openingRoofHopOnly,
   openingTogetherGap!,
   openingPit!,
   opening,

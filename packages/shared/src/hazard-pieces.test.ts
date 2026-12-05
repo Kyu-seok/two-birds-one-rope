@@ -295,9 +295,8 @@ describe("Hard: narrow pillars", () => {
   it("are crossed in step, a pillar apart, with jumps neither too soft nor too loud", () => {
     const players = hopping([
       { edge: 5, jump: 0.8, inStep: true },
-      { edge: 7.2, jump: 0.8, inStep: true },
-      { edge: 9.4, jump: 0.8, inStep: true },
-      { edge: 11.6, jump: 0.8, inStep: true },
+      { edge: 7.4, jump: 0.8, inStep: true },
+      { edge: 9.9, jump: 0.8, inStep: true },
     ]);
     expect(playPast(p, p.length, players)).toMatchObject({ fallen: false, dropped: false });
   });
@@ -310,7 +309,7 @@ describe("Hard: narrow pillars", () => {
 
 describe("Hard: the ceiling run", () => {
   const p = piece("ceiling run");
-  const edges = [4, 6.4, 8.8, 11.2];
+  const edges = [4, 7.4];
 
   it("is crossed by soft, precise hops", () => {
     expect(playPast(p, p.length, hopping(edges.map((edge) => ({ edge, jump: 0.65 }))))).toMatchObject({ fallen: false, dropped: false });
