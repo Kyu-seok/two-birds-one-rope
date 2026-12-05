@@ -80,17 +80,17 @@ export const HARD_PIECES: readonly Piece[] = [
     ceilings: [{ from: 9, to: 12, height: 3.4 }],
   },
   {
-    // A headwind blows for 2 s in every 4 s: a Bird can still walk into it, but a jump into it falls
-    // short. Jump in the calm.
+    // A headwind over the gap blows for 3.25 s in every 4.5 s. A jump into it clears the edge but
+    // falls short, into the gap, to hang from the Rope. Jump in the calm.
     name: "gusts",
     tier: "hard",
-    length: 12,
+    length: 11.5,
     ground: [
       { from: 0, to: 5, height: 0 },
-      { from: 6.8, to: 12, height: 0 },
+      { from: 6.5, to: 11.5, height: 0 },
     ],
     ceilings: [],
-    gusts: [{ from: 0, to: 9, push: -1.5, period: 4, on: 2 }],
+    gusts: [{ from: 5, to: 6.5, push: -1.5, period: 4.5, on: 3.25 }],
   },
   {
     // Two narrow pillars, 1.4 m wide and 1.1 m apart: a jump too soft falls short, one too loud

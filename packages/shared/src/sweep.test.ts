@@ -22,7 +22,7 @@ describe("a Piece's own settings", () => {
 
   it("include a gust's push, timing and reach", () => {
     const gust = settingsOf(named("gusts")).filter((s) => s.name.startsWith("gust"));
-    expect(gust.map((s) => `${s.name}=${s.value}`)).toEqual(["gust=-1.5", "gust.period=4", "gust.on=2", "gust.from=0", "gust.to=9"]);
+    expect(gust.map((s) => `${s.name}=${s.value}`)).toEqual(["gust=-1.5", "gust.period=4.5", "gust.on=3.25", "gust.from=5", "gust.to=6.5"]);
   });
 
   it("include a moving platform's travel and period, and how long a crumbling one holds", () => {

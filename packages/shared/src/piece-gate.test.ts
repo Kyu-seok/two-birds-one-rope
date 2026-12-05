@@ -33,8 +33,6 @@ const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
   // Careful pairs cross it most often at Full Voice, and 6 dB softer still crosses a 1 m gap more
   // often than not (39% fail of 200; 45% of 20: near the 50% bar).
   { piece: "small gap", gate: "Teeth" },
-  // Pairs that hop without waiting for the calm still cross: the near-full hop the gap takes beats the gust, or they hop again (#20).
-  { piece: "gusts", gate: "Teeth" },
 ];
 
 const memo = new Map<string, CheckResult>();
