@@ -38,7 +38,8 @@ export const MEDIUM_PIECES: readonly Piece[] = [
     ceilings: [],
   },
   {
-    // Wider than the Easy one, under a lower ceiling: only a soft hop gets across.
+    // Wider than the Easy one, under a ceiling: a hop well short of Full Voice gets across, a loud
+    // one bonks. The ceiling is high enough for a voice that misses by a few dB (#27).
     name: "ceiling gap",
     tier: "medium",
     length: 11,
@@ -46,7 +47,7 @@ export const MEDIUM_PIECES: readonly Piece[] = [
       { from: 0, to: 5, height: 0 },
       { from: 6.2, to: 11, height: 0 },
     ],
-    ceilings: [{ from: 2.5, to: 8.5, height: 1.7 }],
+    ceilings: [{ from: 2.5, to: 8.5, height: 2.3 }],
   },
   {
     // A platform shuttles 3.4 m across a 7 m gap every 6 s. Hop on together, ride, hop off together.
@@ -108,17 +109,16 @@ export const HARD_PIECES: readonly Piece[] = [
     ceilings: [],
   },
   {
-    // Three small gaps and short landings under a low ceiling: soft, precise hops all the way.
+    // Two gaps in a row under a ceiling: both Birds must keep under it hop after hop. Each hop is
+    // a chance for a voice to miss, so two gaps, not more, with room to land between them (#27).
     name: "ceiling run",
     tier: "hard",
     length: 17,
     ground: [
       { from: 0, to: 4, height: 0 },
-      { from: 5, to: 6.4, height: 0 },
-      { from: 7.4, to: 8.8, height: 0 },
-      { from: 9.8, to: 11.2, height: 0 },
-      { from: 12.2, to: 17, height: 0 },
+      { from: 5, to: 7.4, height: 0 },
+      { from: 8.4, to: 17, height: 0 },
     ],
-    ceilings: [{ from: 2.5, to: 14, height: 1.6 }],
+    ceilings: [{ from: 2.5, to: 10.4, height: 2.4 }],
   },
 ];

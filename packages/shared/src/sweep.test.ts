@@ -10,13 +10,13 @@ const named = (name: string) => PIECES.find((p) => p.name === name)!;
 describe("a Piece's own settings", () => {
   it("are its ceiling's height and ends, and where each gap starts and ends", () => {
     const settings = settingsOf(named("ceiling gap"));
-    expect(settings.map((s) => `${s.name}=${s.value}`)).toEqual(["gap.from=5", "gap.to=6.2", "ceiling=1.7", "ceiling.from=2.5", "ceiling.to=8.5"]);
+    expect(settings.map((s) => `${s.name}=${s.value}`)).toEqual(["gap.from=5", "gap.to=6.2", "ceiling=2.3", "ceiling.from=2.5", "ceiling.to=8.5"]);
   });
 
   it("are numbered when a Piece has more than one of a kind", () => {
     const names = settingsOf(named("ceiling run")).map((s) => s.name);
     expect(names).toContain("gap 1.from");
-    expect(names).toContain("gap 4.to");
+    expect(names).toContain("gap 2.to");
     expect(names).toContain("ceiling");
   });
 
@@ -34,7 +34,7 @@ describe("a Piece's own settings", () => {
     const piece = named("ceiling gap");
     const lower = settingsOf(piece).find((s) => s.name === "ceiling")!.set(piece, 1.5);
     expect(lower.ceilings[0]!.height).toBe(1.5);
-    expect(piece.ceilings[0]!.height).toBe(1.7);
+    expect(piece.ceilings[0]!.height).toBe(2.3);
     const wider = settingsOf(piece).find((s) => s.name === "gap.to")!.set(piece, 6.5);
     expect(wider.ground[1]).toEqual({ from: 6.5, to: 11, height: 0 });
     expect(piece.ground[1]!.from).toBe(6.2);
@@ -67,7 +67,7 @@ describe("sweeping one setting", () => {
 
   it("tries values a step apart around the Piece's own, by default", () => {
     const { rows } = sweep(ceilingRun, "ceiling", { model: FLAWLESS, tries: 1 });
-    expect(rows.map((r) => r.value)).toEqual([1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1]);
+    expect(rows.map((r) => r.value)).toEqual([1.9, 2, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9]);
   });
 
   it("skips a value that would break the Piece, such as a gap that ends before it starts", () => {

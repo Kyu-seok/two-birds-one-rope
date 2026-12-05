@@ -28,8 +28,6 @@ type Gate = "Fair" | "Teeth";
 const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
   // A voice's peak misses by more than the soft hop under a low ceiling allows (#19).
   { piece: "low ceiling", gate: "Fair" },
-  { piece: "ceiling gap", gate: "Fair" },
-  { piece: "ceiling run", gate: "Fair" },
   // Careful pairs cross it most often at Full Voice, and 6 dB softer still crosses a 1 m gap more
   // often than not (39% fail of 200; 45% of 20: near the 50% bar).
   { piece: "small gap", gate: "Teeth" },
