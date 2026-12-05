@@ -27,8 +27,6 @@ type Gate = "Fair" | "Teeth";
 const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
   // A voice's peak misses by more than the soft hop under a low ceiling allows (#19).
   { piece: "low ceiling", gate: "Fair" },
-  { piece: "ceiling gap", gate: "Fair" },
-  { piece: "ceiling run", gate: "Fair" },
   // Too loud overshoots the next pillar, too soft falls short: the window is too narrow (#20).
   { piece: "narrow pillars", gate: "Fair" },
   // Careful pairs cross it most often at Full Voice, and 6 dB softer still crosses a 1 m gap more
