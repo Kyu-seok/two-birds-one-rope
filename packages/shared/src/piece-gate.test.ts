@@ -26,12 +26,10 @@ type Gate = "Fair" | "Teeth";
  * test agrees with. Remove one once it passes.
  */
 const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
-  // A voice's peak misses by more than the soft hop under a low ceiling allows (#19).
+  // A voice's peak misses by more than the soft hop under a low ceiling allows (#19). No shape
+  // passes both bars at a ±2.5 dB voice error: a Full Voice jump must bonk, which caps the window
+  // just under 1, and at best careful pairs cross 80% (#27).
   { piece: "low ceiling", gate: "Fair" },
-  // Too loud overshoots the next pillar, too soft falls short: the window is too narrow (#20).
-  { piece: "narrow pillars", gate: "Fair" },
-  // Pairs that hop without waiting for the calm still cross: the near-full hop the gap takes beats the gust, or they hop again (#20).
-  { piece: "gusts", gate: "Teeth" },
 ];
 
 const memo = new Map<string, CheckResult>();

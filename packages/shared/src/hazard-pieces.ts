@@ -81,31 +81,30 @@ export const HARD_PIECES: readonly Piece[] = [
     ceilings: [{ from: 9, to: 12, height: 3.4 }],
   },
   {
-    // A headwind blows for 2 s in every 4 s: a Bird can still walk into it, but a jump into it falls
-    // short. Jump in the calm.
+    // A headwind over the gap blows for 3.25 s in every 4.5 s. A jump into it clears the edge but
+    // falls short, into the gap, to hang from the Rope. Jump in the calm.
     name: "gusts",
     tier: "hard",
-    length: 12,
+    length: 11.5,
     ground: [
       { from: 0, to: 5, height: 0 },
-      { from: 6.8, to: 12, height: 0 },
+      { from: 6.5, to: 11.5, height: 0 },
     ],
     ceilings: [],
-    gusts: [{ from: 0, to: 9, push: -1.5, period: 4, on: 2 }],
+    gusts: [{ from: 5, to: 6.5, push: -1.5, period: 4.5, on: 3.25 }],
   },
   {
-    // Narrow pillars, 2.2 m apart: a jump too soft falls short, one too loud overshoots. The Rope
-    // keeps the Birds a pillar apart at most, so they go in step: as the one in front jumps to
-    // the next pillar, the other jumps onto the one it left.
+    // Two narrow pillars, 1.4 m wide and 1.1 m apart: a jump too soft falls short, one too loud
+    // overshoots. The Rope keeps the Birds a pillar apart at most, so they go in step: as the one
+    // in front jumps to the next pillar, the other jumps onto the one it left.
     name: "narrow pillars",
     tier: "hard",
-    length: 18,
+    length: 16,
     ground: [
       { from: 0, to: 5, height: 0 },
-      { from: 6.5, to: 7.2, height: 0 },
-      { from: 8.7, to: 9.4, height: 0 },
-      { from: 10.9, to: 11.6, height: 0 },
-      { from: 13.1, to: 18, height: 0 },
+      { from: 6, to: 7.4, height: 0 },
+      { from: 8.5, to: 9.9, height: 0 },
+      { from: 11, to: 16, height: 0 },
     ],
     ceilings: [],
   },
