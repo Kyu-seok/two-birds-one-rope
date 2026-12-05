@@ -93,18 +93,17 @@ export const HARD_PIECES: readonly Piece[] = [
     gusts: [{ from: 0, to: 9, push: -1.5, period: 4, on: 2 }],
   },
   {
-    // Narrow pillars, 2.2 m apart: a jump too soft falls short, one too loud overshoots. The Rope
-    // keeps the Birds a pillar apart at most, so they go in step: as the one in front jumps to
-    // the next pillar, the other jumps onto the one it left.
+    // Two narrow pillars, 1.4 m wide and 1.1 m apart: a jump too soft falls short, one too loud
+    // overshoots. The Rope keeps the Birds a pillar apart at most, so they go in step: as the one
+    // in front jumps to the next pillar, the other jumps onto the one it left.
     name: "narrow pillars",
     tier: "hard",
-    length: 18,
+    length: 16,
     ground: [
       { from: 0, to: 5, height: 0 },
-      { from: 6.5, to: 7.2, height: 0 },
-      { from: 8.7, to: 9.4, height: 0 },
-      { from: 10.9, to: 11.6, height: 0 },
-      { from: 13.1, to: 18, height: 0 },
+      { from: 6, to: 7.4, height: 0 },
+      { from: 8.5, to: 9.9, height: 0 },
+      { from: 11, to: 16, height: 0 },
     ],
     ceilings: [],
   },
