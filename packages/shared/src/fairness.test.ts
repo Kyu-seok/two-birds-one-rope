@@ -59,11 +59,14 @@ describe("checking the ceiling Pieces with Human Models", () => {
     expect(fair.failures.stuck).toBe(0);
   });
 
-  it("measures the Thrust window in dB of voice: a few dB, the same for the same ceiling and gap", () => {
+  it("measures the Thrust window in dB of voice: a few dB, wider under a higher ceiling over the same gap", () => {
     const low = checkPiece(check("low ceiling"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
-    const roof = checkPiece(check("opening roof"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
-    // Both are a 1 m gap under a 1.8 m ceiling.
-    expect(roof).toEqual(low);
+    const roof = checkPiece(check("opening roof (hop only)"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
+    // Both are a 1 m gap under a ceiling, the Opening's roof the higher: it leaves room for a louder hop.
+    expect(roof.from).toBe(low.from);
+    expect(roof.to).toBeGreaterThan(low.to);
+    // A Full Voice jump still bonks under it.
+    expect(roof.to).toBeLessThan(1);
     expect(low.from).toBe(0.6);
     expect(low.db).toBeGreaterThan(1);
     expect(low.db).toBeLessThan(5);

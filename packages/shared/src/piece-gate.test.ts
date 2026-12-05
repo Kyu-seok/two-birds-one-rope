@@ -6,9 +6,10 @@ import { carelessnessOf } from "./teeth.ts";
 import { thresholdsFor } from "./thresholds.ts";
 
 /**
- * The CI gate (ADR 0009): every Piece in the catalog, and the whole Opening, played by pairs of
- * Human Models and held to its Tier's thresholds. A Piece failing today is a known failure, so CI
- * stays green; fixing it makes its row here fail until it is taken off the list.
+ * The CI gate (ADR 0009): every Piece in the catalog, the Opening's roof hopped only, and the
+ * whole Opening, played by pairs of Human Models and held to its Tier's thresholds (the Opening's
+ * own for the last two). A Piece failing today is a known failure, so CI stays green; fixing it
+ * makes its row here fail until it is taken off the list.
  */
 
 /**
