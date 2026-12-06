@@ -355,25 +355,60 @@ function drawHud(ctx: CanvasRenderingContext2D, f: Frame, w: number, h: number) 
 
   // Own meter, in your Bird's colour: filled to the Thrust it gives, with the jump threshold marked.
   const mine = f.myBird;
-  const mx = 16;
-  const mh = Math.min(200, h * 0.4);
-  const my = h - 24 - mh;
-  ctx.fillStyle = COLORS.meterBg;
-  ctx.fillRect(mx, my, 20, mh);
-  ctx.fillStyle = COLORS.bird[mine];
   const fill = f.thrust[mine];
-  ctx.fillRect(mx, my + mh * (1 - fill), 20, mh * fill);
+  const mh = Math.min(200, h * 0.4);
+  // Leaves the ink and font set for the readout below.
+  drawOwnMeter(ctx, { x: 16, y: h - 24 - mh, height: mh, thrust: fill, color: COLORS.bird[mine] });
+  ctx.fillText(`Loudness ${loudnessToDb(f.myLoudness).toFixed(0)} dB · Thrust ${fill.toFixed(2)}`, 16, h - 8);
+}
+
+export interface OwnMeter {
+  x: number;
+  y: number;
+  height: number;
+  thrust: number;
+  color: string;
+  /** A Thrust band to aim inside (the Voice Test's target). */
+  band?: [number, number];
+  /** Where the last hup peaked (the Voice Test). */
+  marker?: number;
+}
+
+/** The player's own Thrust meter, with the jump threshold marked; shared by play and the Voice Test. */
+export function drawOwnMeter(ctx: CanvasRenderingContext2D, m: OwnMeter) {
+  const { x, y, height } = m;
+  const at = (thrust: number) => y + height * (1 - thrust);
+  ctx.fillStyle = COLORS.meterBg;
+  ctx.fillRect(x, y, 20, height);
+  ctx.fillStyle = m.color;
+  ctx.fillRect(x, at(m.thrust), 20, height * m.thrust);
   ctx.strokeStyle = COLORS.ink;
+  if (m.band) {
+    // Over the fill, so it stays visible while the player hups into it.
+    ctx.fillStyle = COLORS.grid;
+    ctx.fillRect(x, at(m.band[1]), 20, at(m.band[0]) - at(m.band[1]));
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 2, at(m.band[1]), 24, at(m.band[0]) - at(m.band[1]));
+  }
   ctx.lineWidth = 1;
-  ctx.strokeRect(mx, my, 20, mh);
-  const jumpY = my + mh * (1 - PHYSICS.jumpThreshold);
+  ctx.strokeRect(x, y, 20, height);
+  const jumpY = at(PHYSICS.jumpThreshold);
   ctx.beginPath();
-  ctx.moveTo(mx - 4, jumpY);
-  ctx.lineTo(mx + 24, jumpY);
+  ctx.moveTo(x - 4, jumpY);
+  ctx.lineTo(x + 24, jumpY);
   ctx.stroke();
   ctx.textAlign = "left";
   ctx.fillStyle = COLORS.ink;
   ctx.font = "12px system-ui";
-  ctx.fillText("jump", mx + 28, jumpY + 4);
-  ctx.fillText(`Loudness ${loudnessToDb(f.myLoudness).toFixed(0)} dB · Thrust ${fill.toFixed(2)}`, 16, h - 8);
+  ctx.fillText("jump", x + 28, jumpY + 4);
+  if (m.marker !== undefined) {
+    // A triangle pointing at the peak, on the meter's left.
+    const py = at(m.marker);
+    ctx.beginPath();
+    ctx.moveTo(x - 2, py);
+    ctx.lineTo(x - 12, py - 6);
+    ctx.lineTo(x - 12, py + 6);
+    ctx.closePath();
+    ctx.fill();
+  }
 }

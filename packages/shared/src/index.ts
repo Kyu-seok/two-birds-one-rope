@@ -11,3 +11,4 @@ export * from "./scores.ts";
 export * from "./identity.ts";
 export * from "./hazards.ts";
 export * from "./hazard-pieces.ts";
+export * from "./voice-test.ts";
