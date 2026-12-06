@@ -1,6 +1,6 @@
 import { BIRDS, PHYSICS, loudnessToDb, wholeSecondsLeft, type Bird } from "@tbob/shared";
 import { BIRD_COLORS, BIRD_NAMES } from "./birds.ts";
-import type { Frame } from "./index.ts";
+import type { Frame } from "./frame.ts";
 import { INK } from "./palette.ts";
 
 const METER_BG = "#ffffff99";

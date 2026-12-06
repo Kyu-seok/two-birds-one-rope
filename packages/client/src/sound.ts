@@ -22,7 +22,7 @@ export function rememberMuted(storage: KeyValueStore, muted: boolean) {
 const VOLUME = 0.25;
 /** The partner's Bird sounds a little further away than your own. */
 const PARTNER_VOLUME = 0.6;
-/** Pink's voice is pitched a little higher than Blue's, so the two can be told apart. */
+/** Pink's sounds are pitched a little higher than Blue's, so the two can be told apart. */
 const PITCH: Record<Bird, number> = { pink: 1.15, blue: 0.9 };
 
 export interface GameSound {
@@ -62,7 +62,7 @@ export function createGameSound(storage: KeyValueStore, myBird: Bird): GameSound
       for (const m of moments) {
         const level = "bird" in m && m.bird !== myBird ? PARTNER_VOLUME : 1;
         const pitch = "bird" in m ? PITCH[m.bird] : 1;
-        SOUNDS[m.kind](new Voice(a.ctx, a.out, level), pitch, m);
+        SOUNDS[m.kind](new Tone(a.ctx, a.out, level), pitch, m);
       }
     },
     muted: () => muted,
@@ -89,7 +89,7 @@ export function setupMuteButton(button: HTMLButtonElement, sound: GameSound) {
   button.hidden = false;
 }
 
-type Synth = (v: Voice, pitch: number, m: Moment) => void;
+type Synth = (v: Tone, pitch: number, m: Moment) => void;
 
 /** How loud a sound scaled by `speed` (m/s) is: soft for a gentle one, full by `full`. */
 const bySpeed = (m: Moment, full: number) => ("speed" in m ? Math.min(1, 0.3 + m.speed / full) : 1);
@@ -147,7 +147,7 @@ interface NoiseSpec {
 }
 
 /** Plays short notes and noise bursts into one output, at one level. */
-class Voice {
+class Tone {
   constructor(
     private ctx: AudioContext,
     private out: AudioNode,

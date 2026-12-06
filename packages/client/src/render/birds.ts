@@ -158,7 +158,7 @@ export function drawShadow(ctx: CanvasRenderingContext2D, view: View, s: Shadow)
 }
 
 /** Where the eye sits on the body, and the beak's tip, in meters from the body's middle (y down). */
-const EYE: Px = [0.2, -0.08];
+const EYE_AT: Px = [0.2, -0.08];
 const BEAK_TIP: Px = [0.58, 0.02];
 const BLUSH = "#ff8a8a";
 const SWEAT = "#bfe4ff";
@@ -232,7 +232,7 @@ export function drawBird(ctx: CanvasRenderingContext2D, view: View, b: BirdState
 
 /** The eye (and blush, sweat) for the Bird's face, in body meters. */
 function drawFace(ctx: CanvasRenderingContext2D, b: BirdState, look: BirdLook) {
-  const [ex, ey] = EYE;
+  const [ex, ey] = EYE_AT;
   ctx.strokeStyle = INK;
   ctx.fillStyle = INK;
   switch (look.face) {

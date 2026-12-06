@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { TICK_MS, courseOf, initialWorld, stepWorld, type BirdState, type Course, type Thrusts, type RunState, type WorldState } from "@tbob/shared";
-import { detectMoments, type Frame } from "./moments.ts";
+import { detectMoments, type Snapshot } from "./moments.ts";
 
 const TICK = 1 / 30;
 const COURSE = { seed: 1, opening: false };
 const RUNNING: RunState = { phase: "running", course: COURSE, distance: 0 };
 
 /** A running frame with pink changed by `pink` and blue by `blue`, at `time`. */
-function frame(time: number, pink: Partial<BirdState> = {}, blue: Partial<BirdState> = {}, world: Partial<WorldState> = {}): Frame {
+function frame(time: number, pink: Partial<BirdState> = {}, blue: Partial<BirdState> = {}, world: Partial<WorldState> = {}): Snapshot {
   const w = initialWorld();
   return {
     run: RUNNING,

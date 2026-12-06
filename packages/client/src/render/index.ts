@@ -8,11 +8,12 @@
  * shake) and `hud`.
  */
 import { followCamera, type Point } from "../camera.ts";
-import { BIRDS, layoutAt, partnerOf, runCourse, type Bird, type PerBird, type RunState, type WorldState } from "@tbob/shared";
+import { BIRDS, layoutAt, partnerOf, runCourse, type PerBird } from "@tbob/shared";
 import { BIRD_COLORS, beakAt, drawBird, drawRope, drawShadow, ropeStrain, shadowUnder } from "./birds.ts";
 import { drawCourse, drawHints, drawMarkers } from "./course.ts";
 import { drawParticles, type Effects } from "./effects.ts";
 import { drawGusts, drawHazards, hazardLook } from "./hazards.ts";
+import type { Frame } from "./frame.ts";
 import { drawHud } from "./hud.ts";
 import { drawNightGlow } from "./night.ts";
 import { followDistance, paletteAt } from "./palette.ts";
@@ -21,20 +22,6 @@ import { drawChasm, drawScenery } from "./scenery.ts";
 import { viewFor } from "./view.ts";
 
 export { BIRD_COLORS, BIRD_NAMES } from "./birds.ts";
-
-export interface Frame {
-  world: WorldState;
-  /** The Run, for its countdown and Distance. */
-  run: RunState;
-  /** What each Bird is doing this frame: own Bird from the local mic, partner's from the server. */
-  thrust: PerBird<number>;
-  present: PerBird<boolean>;
-  myBird: Bird;
-  myLoudness: number;
-  pings: PerBird<number | null>;
-  roomCode: string;
-  dt: number;
-}
 
 /** Draws each frame; `effects` hears the game moments (from `main.ts`) and decorates the Birds with them. */
 export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {

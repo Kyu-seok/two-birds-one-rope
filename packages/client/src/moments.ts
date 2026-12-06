@@ -7,7 +7,7 @@
 import { BIRDS, PHYSICS, birdsApart, type Bird, type RunEndReason, type RunState, type WorldState } from "@tbob/shared";
 
 /** One server state as the moment detector reads it. */
-export interface Frame {
+export interface Snapshot {
   world: WorldState;
   run: RunState;
 }
@@ -41,7 +41,7 @@ const TIGHT = 0.05;
 const SNAP_SPEED = 1.5;
 
 /** What happened between server states `prev` and `cur`, the next one. */
-export function detectMoments(prev: Frame, cur: Frame): Moment[] {
+export function detectMoments(prev: Snapshot, cur: Snapshot): Moment[] {
   const moments: Moment[] = [];
   // Only a running Run moves the Birds; a new one puts them back at the start.
   if (prev.run.phase === "running") moments.push(...worldMoments(prev.world, cur.world));

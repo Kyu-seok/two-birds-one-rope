@@ -5,7 +5,7 @@ export const PX_PER_M = 48;
 /** How far the eye is from the front plane (m): the smaller, the stronger the perspective. */
 export const FOCAL = 40;
 /** Where the eye sits, as a fraction of screen height from the top: a little above the Course. */
-export const EYE = 0.38;
+export const EYE_LINE = 0.38;
 /** Where the camera's height sits on screen, as a fraction of screen height from the top. */
 const CAMERA_LINE = 0.6;
 /** How far back the top strip of the Course goes (m). */
@@ -38,7 +38,7 @@ export interface View {
 
 export function viewFor(w: number, h: number, cam: Point): View {
   const eyeX = w / 2;
-  const eyeY = h * EYE;
+  const eyeY = h * EYE_LINE;
   const x = (x: number) => w / 2 + (x - cam.x) * PX_PER_M;
   const y = (y: number) => h * CAMERA_LINE - (y - cam.y) * PX_PER_M;
   return {
