@@ -8,4 +8,12 @@ Run states, Distance, Room lifetime and player identity (Browser ID, Calibration
 
 ## Fairness numbers
 
-A rate that `npm run fairness` or the CI gate (`piece-gate.test.ts`) reports is scored on tries that played no part in choosing the plan or aim it scores; choosing and scoring on the same tries makes every Piece read Fairer than it is. The 20-try gate and the 200-try report agree on every verdict (ADR 0009).
+A rate that `npm run fairness` or the CI gate (`piece-gate.test.ts`) reports, including one quoted in a comment or a note, is scored on tries that played no part in choosing the plan or aim it scores; choosing and scoring on the same tries makes every Piece read Fairer than it is. The 20-try gate and the 200-try report agree on every verdict (ADR 0009).
+
+## Failure tests have a careful twin
+
+A test that a careless move fails on a Piece (too loud, too soft, mistimed) also plays the careful move from the same start and shows it crossing. Without the twin, the failure may come from the script (a Bird walking off the far end, a take-off nowhere near the edge) rather than the hazard.
+
+## Piece comments state the present
+
+A Piece's comment says its own shape, what it teaches or punishes, and why the numbers are what they are. How it used to be belongs in the commit message. Comparisons with other Pieces belong nowhere: retuning one Piece makes the other's comment false.
