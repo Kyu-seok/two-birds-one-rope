@@ -11,7 +11,7 @@ import {
   type ServerMessage,
   type StoredRun,
 } from "@tbob/shared";
-import { BIRD_NAMES } from "./render.ts";
+import { BIRD_NAMES } from "./render/index.ts";
 
 export type Scores = Omit<Extract<ServerMessage, { type: "scores" }>, "type">;
 

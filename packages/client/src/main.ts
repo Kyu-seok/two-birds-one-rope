@@ -17,7 +17,7 @@ import { setupChat } from "./chat.ts";
 import { KEYS_MODE, keyboardThrust } from "./keys.ts";
 import { openMic, type Mic } from "./mic.ts";
 import { createRoom, joinRoom, type RoomSocket } from "./net.ts";
-import { createRenderer } from "./render.ts";
+import { createRenderer } from "./render/index.ts";
 import { loadBrowserId, rememberTeam } from "./identity.ts";
 import { detectMoments } from "./moments.ts";
 import { rememberCalibration, savedCalibration } from "./saved-calibration.ts";
