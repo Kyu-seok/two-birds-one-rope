@@ -2,12 +2,13 @@
  * The game, drawn on Canvas 2D as a flat pastel layer cake (PLAN.md, Art). Each part has its own
  * module: `view` (world to screen, depth), `palette` (Scenery and Course colours), `scenery` (sky,
  * clouds, hills, the dark below gaps), `course` (ground and ceiling boxes, markers, hints),
- * `hazards` (crumbling and moving platforms, gusts), `birds` (Birds and Rope) and `hud`.
+ * `hazards` (crumbling and moving platforms, gusts), `birds` (Birds and Rope), `effects` (what the Birds show of game moments: faces, dust, shake) and `hud`.
  */
 import { followCamera, type Point } from "../camera.ts";
-import { BIRDS, layoutAt, runCourse, type Bird, type PerBird, type RunState, type WorldState } from "@tbob/shared";
-import { BIRD_COLORS, drawBird, drawRope } from "./birds.ts";
+import { BIRDS, layoutAt, partnerOf, runCourse, type Bird, type PerBird, type RunState, type WorldState } from "@tbob/shared";
+import { BIRD_COLORS, drawBird, drawRope, drawShadow, ropeStrain, shadowUnder } from "./birds.ts";
 import { drawCourse, drawHints, drawMarkers } from "./course.ts";
+import { drawParticles, type Effects } from "./effects.ts";
 import { drawGusts, hazardLook } from "./hazards.ts";
 import { drawHud } from "./hud.ts";
 import { DAY } from "./palette.ts";
@@ -30,10 +31,13 @@ export interface Frame {
   dt: number;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement) {
+/** Draws each frame; `effects` hears the game moments (from `main.ts`) and decorates the Birds with them. */
+export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
   const ctx = canvas.getContext("2d")!;
   const flapPhase: PerBird<number> = { pink: 0, blue: 0 };
   let cam: Point | null = null;
+  // A clock (s) for things that spin, running whatever the Run does.
+  let clock = 0;
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -50,6 +54,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     const { pink, blue } = f.world.birds;
     const time = f.world.time;
     for (const bird of BIRDS) flapPhase[bird] += f.dt * (3 + 18 * f.thrust[bird]);
+    clock += f.dt;
+    effects.step(f.dt, f.world);
 
     // One shared camera, following the point between the two Birds: the same view on both screens.
     const target = { x: (pink.x + blue.x) / 2, y: (pink.y + blue.y) / 2 };
@@ -60,13 +66,31 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     const near = layoutAt(course, view.left, view.right, time, f.world.crumbling);
 
     drawScenery(ctx, view, pal, time);
+    // A Bonk shakes the Course and the Birds, not the far Scenery: the view only, never the camera.
+    const shake = effects.shake();
+    ctx.save();
+    ctx.translate(shake.x, shake.y);
     drawChasm(ctx, view, pal);
     drawMarkers(ctx, view);
     drawCourse(ctx, view, pal, near, hazardLook(time, f.world.crumbling));
     drawGusts(ctx, view, near, time);
     drawHints(ctx, view, pal, course);
-    drawRope(ctx, view, pink, blue, f.world.ropeLength, near.ground);
-    for (const bird of BIRDS) drawBird(ctx, view, f.world.birds[bird], BIRD_COLORS[bird], flapPhase[bird], f.thrust[bird], f.present[bird]);
+    for (const bird of BIRDS) {
+      const shadow = shadowUnder(f.world.birds[bird], near.ground);
+      if (shadow) drawShadow(ctx, view, shadow);
+    }
+    drawRope(ctx, view, pink, blue, f.world.ropeLength, near.ground, ropeStrain(pink, blue, f.world.ropeLength), effects.haulGlow());
+    for (const bird of BIRDS) {
+      const look = {
+        face: effects.face(bird),
+        squash: effects.squash(bird),
+        glanceAt: effects.glancing(bird) ? f.world.birds[partnerOf(bird)] : null,
+        clock,
+      };
+      drawBird(ctx, view, f.world.birds[bird], BIRD_COLORS[bird], flapPhase[bird], f.thrust[bird], f.present[bird], look);
+    }
+    drawParticles(ctx, view, effects.particles());
+    ctx.restore();
     drawHud(ctx, f, w, h);
   };
 }
