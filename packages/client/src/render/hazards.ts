@@ -1,6 +1,7 @@
 /**
  * Each Hazard in its own flat pastel material, drawn from the same Piece data and Run clock the
- * server collides with: a crumbling platform is a biscuit, a moving one a plank hung on strings,
+ * server collides with: a crumbling platform is a biscuit, a moving one a plank hung on strings with
+ * cloth hanging from it down to the bottom of the screen (the server holds it solid all the way down),
  * a low ceiling a curtain and a Gust curling wind ribbons. What moves here (a biscuit's shake,
  * crumbs, ribbons) moves inside or around a Hazard, never its edges.
  */
@@ -12,7 +13,10 @@ import type { View } from "./view.ts";
 const BISCUIT: BoxColors = { top: "#f3d9a4", grass: "#e6bf7a", soil: "#efcf94", soilStripe: "#e6c283", wall: "#d4ab6b" };
 const BISCUIT_HOLE = "#c99a5a";
 const CRUMB = "#d9ae6c";
-const PLANK: BoxColors = { top: "#e8c9b0", grass: "#d4ab8e", soil: "#dfb99c", soilStripe: "#d4ab8e", wall: "#c09678" };
+const PLANK = { top: "#e8c9b0", front: "#d4ab8e", edge: "#c09678" };
+/** The cloth hung from a plank: its face, the shadows of its folds, and its side walls. */
+const DRAPE: BoxColors = { top: PLANK.top, grass: PLANK.front, soil: "#c7b8d8", soilStripe: "#c7b8d8", wall: "#ad9cc2" };
+const DRAPE_FOLD = "#b9a9cc";
 const STRING = `${INK}99`;
 const GUST = "#ffffffcc";
 /** How thick a moving platform's plank is drawn (m). */
@@ -28,9 +32,18 @@ const HOLE = 2;
 /** How each ground span looks: a crumbling one a biscuit, a moving one a plank. */
 export const hazardLook: GroundLook = (g: PlacedSpan) => {
   if (g.crumble) return { colors: BISCUIT };
-  if (g.move) return { colors: PLANK, depth: PLANK_DEPTH };
+  if (g.move) return { colors: DRAPE };
   return {};
 };
+
+/** A moving platform on screen: its plank on top, and the cloth hanging from it to the bottom of the screen. */
+export function plankAndDrape(g: Span, view: View): { plank: Rect; drape: Rect } {
+  const x = view.x(g.from);
+  const w = view.x(g.to) - x;
+  const top = view.y(g.height);
+  const under = view.y(g.height - PLANK_DEPTH);
+  return { plank: { x, y: top, w, h: under - top }, drape: { x, y: under, w, h: view.h - under } };
+}
 
 /** A low ceiling's curtain on screen: from `left` to `right`, its straight hem at `hem`, with folds at `folds`. */
 export interface Curtain {
@@ -71,7 +84,10 @@ export function drawHazards(
 ) {
   for (const g of near.ground) {
     if (g.crumble) drawBiscuit(ctx, groundBox(g, view).front, view, crumbleShake(g, crumbling[g.key], time), time);
-    if (g.move) drawStrings(ctx, view, g);
+    if (g.move) {
+      drawPlank(ctx, view, g);
+      drawStrings(ctx, view, g);
+    }
   }
 
   ctx.fillStyle = CRUMB;
@@ -108,6 +124,22 @@ function drawBiscuit(ctx: CanvasRenderingContext2D, front: Rect, view: View, sha
     }
   }
   ctx.restore();
+}
+
+/** A plank and the cloth hung from it, folds and all: solid to the bottom of the screen. */
+function drawPlank(ctx: CanvasRenderingContext2D, view: View, g: Span) {
+  const { plank, drape } = plankAndDrape(g, view);
+  if (drape.h > 0) {
+    ctx.fillStyle = DRAPE.soil;
+    ctx.fillRect(drape.x, drape.y, drape.w, drape.h);
+    ctx.fillStyle = DRAPE_FOLD;
+    const n = Math.max(2, Math.round((g.to - g.from) / FOLD_EVERY));
+    for (let i = 1; i < n; i++) ctx.fillRect(drape.x + (drape.w * i) / n - FOLD / 2, drape.y, FOLD, drape.h);
+  }
+  ctx.fillStyle = PLANK.front;
+  ctx.fillRect(plank.x, plank.y, plank.w, plank.h);
+  ctx.fillStyle = PLANK.edge;
+  ctx.fillRect(plank.x, plank.y + plank.h - 2, plank.w, 2);
 }
 
 /** The two strings a plank hangs on, from near each end of it up out of the top of the screen. */

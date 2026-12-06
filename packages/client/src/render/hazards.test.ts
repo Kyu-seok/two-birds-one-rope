@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { courseOf } from "@tbob/shared";
-import { crumbleShake, crumbs, curtain, gustRibbons } from "./hazards.ts";
+import { groundBox } from "./course.ts";
+import { crumbleShake, crumbs, curtain, gustRibbons, plankAndDrape } from "./hazards.ts";
 import { viewFor } from "./view.ts";
 
 // Blows forward at 2 m/s over 10..14 m for the first 2 s of every 5 s.
@@ -106,5 +107,24 @@ describe("a low ceiling's curtain", () => {
       expect(x).toBeGreaterThan(left);
       expect(x).toBeLessThan(right);
     }
+  });
+});
+
+describe("a moving platform", () => {
+  const view = viewFor(800, 600, { x: 4, y: 0.2 });
+  const platform = { from: 3, to: 5.5, height: 0.4, move: { dx: 2, period: 4 } };
+
+  it("is drawn solid from its surface to the bottom of the screen, as the server collides with it", () => {
+    const { plank, drape } = plankAndDrape(platform, view);
+    const solid = groundBox(platform, view).front;
+    expect(plank).toMatchObject({ x: solid.x, y: solid.y, w: solid.w });
+    expect(drape).toMatchObject({ x: solid.x, y: plank.y + plank.h, w: solid.w });
+    expect(drape.y + drape.h).toBe(600);
+  });
+
+  it("has a plank a little thick on top, hung with cloth below", () => {
+    const { plank, drape } = plankAndDrape(platform, view);
+    expect(plank.h).toBeGreaterThan(5);
+    expect(drape.h).toBeGreaterThan(plank.h);
   });
 });

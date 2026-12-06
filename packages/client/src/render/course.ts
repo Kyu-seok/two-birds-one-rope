@@ -24,15 +24,14 @@ export interface GroundBox {
   walls: Quad[];
 }
 
-export function groundBox(g: Span, view: View, depth?: number): GroundBox {
+export function groundBox(g: Span, view: View): GroundBox {
   const x0 = view.x(g.from);
   const x1 = view.x(g.to);
   const y = view.y(g.height);
-  const bottom = depth === undefined ? view.cam.y - WALL_REACH : g.height - depth;
   return {
     top: [view.at(g.from, g.height, 0), view.at(g.to, g.height, 0), view.at(g.to, g.height, TOP_DEPTH), view.at(g.from, g.height, TOP_DEPTH)],
-    front: { x: x0, y, w: x1 - x0, h: (depth === undefined ? view.h : view.y(bottom)) - y },
-    walls: wallsFacingEye(g, g.height, bottom, view),
+    front: { x: x0, y, w: x1 - x0, h: view.h - y },
+    walls: wallsFacingEye(g, g.height, view.cam.y - WALL_REACH, view),
   };
 }
 
@@ -74,11 +73,8 @@ const GRASS_BAND = 7;
 const STRIPE_EVERY = 26;
 const STRIPE = 9;
 
-/**
- * How a ground span differs from plain ground: its own colours, and, for one that isn't solid
- * to the bottom of the screen, how thick it is drawn (m).
- */
-export type GroundLook = (g: PlacedSpan) => { colors?: BoxColors; depth?: number };
+/** How a ground span differs from plain ground: its own colours. Every span is solid to the bottom, as the server collides with it. */
+export type GroundLook = (g: PlacedSpan) => { colors?: BoxColors };
 
 /**
  * The Course from the same Piece data and Run clock the server collides with, as boxes seen from
@@ -88,8 +84,8 @@ export type GroundLook = (g: PlacedSpan) => { colors?: BoxColors; depth?: number
 export function drawCourse(ctx: CanvasRenderingContext2D, view: View, pal: Palette, near: Layout, look: GroundLook) {
   const plain: BoxColors = { top: pal.top, grass: pal.grass, soil: pal.soil, soilStripe: pal.soilStripe, wall: pal.wall };
   const ground = near.ground.map((g) => {
-    const { colors = plain, depth } = look(g);
-    return { box: groundBox(g, view, depth), colors };
+    const { colors = plain } = look(g);
+    return { box: groundBox(g, view), colors };
   });
   const ceilings = near.ceilings.map((c) => ceilingBox(c, view));
 

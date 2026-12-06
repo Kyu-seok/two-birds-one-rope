@@ -44,16 +44,6 @@ describe("a ground span drawn as a box", () => {
     expect(groundBox({ from: 0, to: 8, height: 0 }, view).walls).toHaveLength(0);
   });
 
-  it("can be a plank of a given thickness, its edges still exactly where the span is", () => {
-    const plank = groundBox(step, view, 0.3);
-    expect(plank.top).toEqual(groundBox(step, view).top);
-    expect(plank.front).toMatchObject({ x: 352, y: 350.4, w: 120 });
-    // 0.3 m at 48 px a meter.
-    expect(plank.front.h).toBeCloseTo(14.4, 6);
-    const wall = groundBox({ from: 9, to: 12, height: 0 }, view, 0.3).walls[0]!;
-    expect(wall[3]).toEqual([view.x(9), view.y(-0.3)]);
-  });
-
   it("draws a Pit floor the same way, below ground level", () => {
     const [frontLeft] = groundBox({ from: 6, to: 7, height: -1.5 }, view).top;
     expect(frontLeft).toEqual([496, 441.6]);
