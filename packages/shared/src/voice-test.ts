@@ -12,14 +12,21 @@ export interface HupPeak {
   /** The peak's raw Loudness in dBFS, which is not clamped. */
   peakDb: number;
   /**
-   * Ticks from the voice starting (the first tick with any Thrust) to the peak, both counted, as
-   * the Human Model's `riseTicks` counts them: a peak on the first voiced tick is 1.
+   * Ticks from the voice starting (the first tick with any Thrust after silence) to the peak, both
+   * counted, as the Human Model's `riseTicks` counts them: a peak on the first voiced tick is 1.
    */
   riseTicks: number;
 }
 
-/** The ticks of jump boost after Thrust crosses the jump threshold, as the game counts its air time. */
-const BOOST_TICKS = Math.round((PHYSICS.jumpBoostSeconds * 1000) / TICK_MS);
+/**
+ * The ticks after take-off whose Thrust still shapes a jump, counted as `stepBird` counts air time:
+ * it boosts while air time, a tick's length added each tick, is under `jumpBoostSeconds`.
+ */
+const BOOST_TICKS = (() => {
+  let ticks = 0;
+  for (let airTime = TICK_MS / 1000; airTime < PHYSICS.jumpBoostSeconds; airTime += TICK_MS / 1000) ticks++;
+  return ticks;
+})();
 
 /**
  * Where one hup peaked, from its Loudness sampled once a tick (the mic's smoothed Loudness, as
@@ -31,20 +38,22 @@ export function hupPeak(loudness: number[], range: ThrustRange): HupPeak {
   const thrust = loudness.map((l) => loudnessToThrust(l, range));
   const db = loudness.map(loudnessToDb);
   const crossed = thrust.findIndex((t) => t >= PHYSICS.jumpThreshold);
-  const [from, to] = crossed < 0 ? [0, db.length] : [crossed, Math.min(db.length, crossed + BOOST_TICKS)];
+  const [from, to] = crossed < 0 ? [0, db.length] : [crossed, Math.min(db.length, crossed + 1 + BOOST_TICKS)];
 
   // The loudest tick, which is also the highest Thrust; past full Thrust it still tells ties apart.
   let peak = from;
   for (let i = from; i < to; i++) if (db[i]! > db[peak]!) peak = i;
 
-  const voiced = thrust.findIndex((t) => t > 0);
-  const onset = voiced < 0 || voiced > peak ? peak : voiced;
+  // The voicing that leads to the peak starts after the last silent tick before it.
+  let onset = peak;
+  while (onset > 0 && thrust[onset - 1]! > 0) onset--;
   return { peakThrust: thrust[peak] ?? 0, peakDb: db[peak] ?? loudnessToDb(0), riseTicks: peak - onset + 1 };
 }
 
-/** The target Thrusts, each hupped 8 times in a scored Voice Test. */
+/** The target Thrusts, each hupped `HUPS_PER_TARGET` times in a scored Voice Test. */
 export const VOICE_TEST_TARGETS = [0.65, 0.8, 0.95] as const;
-const TOP_TARGET = 0.95;
+/** At the top target a peak can pile up at full Thrust, which says only "at least 1". */
+export const TOP_TARGET = VOICE_TEST_TARGETS[VOICE_TEST_TARGETS.length - 1];
 
 export const WARM_UP_HUPS = 5;
 export const HUPS_PER_TARGET = 8;
@@ -90,7 +99,7 @@ export interface LevelStats {
   bias: number;
   /** The sd of the peaks around their own average, in Thrust; null with under two hups to measure. */
   spread: number | null;
-  /** The same, of the raw peak dB: the unit the Human Model's voice error is in. */
+  /** The same, of the raw peak dB: the unit the Human Model's voice flaw is in. */
   spreadDb: number | null;
   /** The hups the Spread was measured on: at the top target, those that peaked below full Thrust. */
   spreadHups: number;
@@ -105,13 +114,11 @@ export interface PooledSpread {
 /** A level's pooled Spread differing from another's by more than this many times is flagged. */
 export const UNEVEN_RATIO = 1.5;
 
-export interface VoiceTestStats {
+/** Its own Spread is every player and level pooled together. */
+export interface VoiceTestStats extends PooledSpread {
   players: { name: string; levels: LevelStats[] }[];
   /** Each level's Spread pooled across players. */
   pooled: (PooledSpread & { target: number })[];
-  /** Every player and level pooled together. */
-  spread: number | null;
-  spreadDb: number | null;
   /** Whether one level's pooled Spread is more than `UNEVEN_RATIO` times another's. */
   uneven: boolean;
   /** Over every scored hup. */
@@ -178,7 +185,7 @@ export function voiceTestStats(files: VoiceTestResults[]): VoiceTestStats {
     .sort(([a], [b]) => a - b)
     .map(([target, levels]) => ({ target, ...pool(levels) }));
   const spreads = pooled.flatMap((l) => (l.spread === null ? [] : [l.spread]));
-  const rise = files.flatMap((f) => f.hups.map((h) => h.riseTicks));
+  const rise = files.flatMap((f) => f.hups.filter((h) => h.peakThrust > 0).map((h) => h.riseTicks));
   return {
     players,
     pooled,

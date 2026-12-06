@@ -9,6 +9,7 @@ export function savedSensitivity(storage: KeyValueStore): number {
   return saved >= SENSITIVITY_MIN && saved <= SENSITIVITY_MAX ? saved : SENSITIVITY_DEFAULT;
 }
 
+/** Keeps the Sensitivity for this browser, if storage allows. */
 export function rememberSensitivity(storage: KeyValueStore, value: number) {
   write(storage, SENSITIVITY_KEY, String(value));
 }

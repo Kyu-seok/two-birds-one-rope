@@ -1,5 +1,7 @@
 import {
+  HUPS_PER_TARGET,
   PHYSICS,
+  WARM_UP_HUPS,
   TICK_MS,
   VOICE_TEST_TARGETS,
   calibratedRange,
@@ -36,8 +38,8 @@ const METER_HEIGHT = 220;
  */
 export function voiceTest(body: HTMLElement) {
   body.innerHTML = `<p><strong>Voice Test</strong></p>
-    <p>Measure how closely your voice hits the jump you aim for. You'll do 5 practice hups, then 24
-      that count: each time, a short "hup!" that peaks inside the band on the meter.</p>
+    <p>Measure how closely your voice hits the jump you aim for. You'll do ${WARM_UP_HUPS} practice hups, then
+      ${HUPS_PER_TARGET * VOICE_TEST_TARGETS.length} that count: each time, a short "hup!" that peaks inside the band on the meter.</p>
     <p class="hint">It takes about two minutes. Use the mic and room you play in.</p>
     <button id="vt-start">Start</button>`;
   document.getElementById("vt-start")!.onclick = () => void start(body);
@@ -48,7 +50,8 @@ async function start(body: HTMLElement) {
   let calibration: Calibration;
   const sensitivity = savedSensitivity(localStorage);
   if (KEYS_MODE) {
-    // No mic: number keys stand in for the voice, through the same Loudness → Thrust path.
+    // No mic (dev only): number keys stand in for the voice, through the same Loudness → Thrust
+    // path. Any Calibration does, since a key gives the same Thrust whatever its range.
     calibration = { noiseFloorDb: -70, fullVoiceDb: -40 };
     mic = keysMic(calibratedRange(calibration, sensitivity));
   } else {

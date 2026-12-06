@@ -357,8 +357,10 @@ function drawHud(ctx: CanvasRenderingContext2D, f: Frame, w: number, h: number) 
   const mine = f.myBird;
   const fill = f.thrust[mine];
   const mh = Math.min(200, h * 0.4);
-  // Leaves the ink and font set for the readout below.
   drawOwnMeter(ctx, { x: 16, y: h - 24 - mh, height: mh, thrust: fill, color: COLORS.bird[mine] });
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.ink;
+  ctx.font = "12px system-ui";
   ctx.fillText(`Loudness ${loudnessToDb(f.myLoudness).toFixed(0)} dB · Thrust ${fill.toFixed(2)}`, 16, h - 8);
 }
 

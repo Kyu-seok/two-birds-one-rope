@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { UNEVEN_RATIO, voiceTestStats, type VoiceTestResults } from "./voice-test.ts";
+import { TOP_TARGET, UNEVEN_RATIO, voiceTestStats, type VoiceTestResults } from "./voice-test.ts";
 
 const DIR = fileURLToPath(new URL("../../../docs/voice-test/", import.meta.url));
 
@@ -10,7 +10,7 @@ const isNumber = (x: unknown) => typeof x === "number" && Number.isFinite(x);
 const HUP_FIELDS = ["target", "peakThrust", "peakDb", "rangeDb", "riseTicks"] as const;
 
 /** Reads one results file, or throws naming what is wrong with it. */
-function read(file: string): VoiceTestResults {
+function readResults(file: string): VoiceTestResults {
   const data = JSON.parse(readFileSync(join(DIR, file), "utf8"));
   if (typeof data?.name !== "string" || !data.name) throw new Error(`${file}: no name`);
   if (!Array.isArray(data.hups) || data.hups.length === 0) throw new Error(`${file}: no hups`);
@@ -32,14 +32,14 @@ if (files.length === 0) {
 }
 let stats;
 try {
-  stats = voiceTestStats(files.map(read));
+  stats = voiceTestStats(files.map(readResults));
 } catch (e) {
   console.error(String(e instanceof Error ? e.message : e));
   process.exit(1);
 }
 
 console.log(`${files.length} results file${files.length === 1 ? "" : "s"} in docs/voice-test/. Spread: sd of the peaks around the player's own average; Bias: average minus target. In Thrust.`);
-console.log(`At 0.95 only peaks below 1 count towards Spread; a pile-up at 1 shows in the Bias.\n`);
+console.log(`At ${TOP_TARGET} only peaks below 1 count towards Spread; a pile-up at 1 shows in the Bias.\n`);
 for (const player of stats.players) {
   console.log(player.name);
   for (const l of player.levels) {

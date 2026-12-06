@@ -10,12 +10,13 @@ const hup = (...thrusts: number[]) => thrusts.map((t) => at(-60 + 20 * t));
 
 describe("Voice Test hup peak", () => {
   it("takes the highest Thrust in the 0.2 s after Thrust first crosses the jump threshold", () => {
-    // Crosses 0.6 at tick 2; the boost window is ticks 2–7 (6 ticks at 30 Hz). The 0.95 at tick 8 is too late.
-    const p = hupPeak(hup(0, 0.3, 0.65, 0.7, 0.8, 0.75, 0.7, 0.7, 0.95), RANGE);
-    expect(p.peakThrust).toBeCloseTo(0.8);
-    expect(p.peakDb).toBeCloseTo(-44);
-    // Voice starts at tick 1 and peaks at tick 4: rising over ticks 1, 2, 3, 4.
-    expect(p.riseTicks).toBe(4);
+    // Crosses 0.6 at tick 2, the take-off. Physics boosts while air time is under 0.2 s: ticks 3–8
+    // (air time 1/30 to 6/30). The 0.95 at tick 9 is too late to shape the jump.
+    const p = hupPeak(hup(0, 0.3, 0.65, 0.7, 0.8, 0.75, 0.7, 0.7, 0.85, 0.95), RANGE);
+    expect(p.peakThrust).toBeCloseTo(0.85);
+    expect(p.peakDb).toBeCloseTo(-43);
+    // Voice starts at tick 1 and peaks at tick 8.
+    expect(p.riseTicks).toBe(8);
   });
 
   it("keeps a hup that never reaches the jump threshold, peaking over the whole hup", () => {
@@ -30,6 +31,11 @@ describe("Voice Test hup peak", () => {
     expect(p.peakThrust).toBe(1);
     expect(p.peakDb).toBeCloseTo(-38);
     expect(p.riseTicks).toBe(2);
+  });
+
+  it("counts the rise from the voicing that leads to the peak, not an earlier blip", () => {
+    const p = hupPeak(hup(0.2, 0, 0, 0.3, 0.7, 0.8), RANGE);
+    expect(p.riseTicks).toBe(3);
   });
 
   it("counts a silent hup as a peak of 0", () => {
@@ -97,5 +103,12 @@ describe("Voice Test statistics", () => {
   it("pools the rise ticks of every hup", () => {
     const stats = voiceTestStats([results("ann", { 0.65: [0.6, 0.7] }, 2), results("bob", { 0.65: [0.6, 0.7, 0.65] }, 5)]);
     expect(stats.riseTicks).toEqual({ mean: 3.8, median: 5 });
+  });
+
+  it("leaves silent hups out of the rise ticks: there was no rise to count", () => {
+    const ann = results("ann", { 0.65: [0.7] }, 4);
+    // hupPeak gives a silent hup a rise of 1.
+    ann.hups.push({ target: 0.65, peakThrust: 0, peakDb: -80, rangeDb: 20, riseTicks: 1 });
+    expect(voiceTestStats([ann]).riseTicks).toEqual({ mean: 4, median: 4 });
   });
 });
