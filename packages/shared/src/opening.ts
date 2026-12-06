@@ -24,8 +24,12 @@ const STEPS = {
   walk: 1,
   edge: 10,
   hop: 14,
-  /** A dip under a low ceiling: a soft hop crosses it, a loud one bonks and drops in. Its floor catches the Bird. */
-  roof: { from: 22, to: 29, dip: { from: 25, to: 26, floor: -0.6 } },
+  /**
+   * A dip under a low roof: a hop crosses it, a Full Voice jump bonks and drops in, and the dip's
+   * floor catches the Bird. The roof is high enough that every hop short of a near shout clears it,
+   * so nearly every pair crosses by hops alone (it teaches, so it is easy).
+   */
+  roof: { from: 22, to: 29, height: 2.5, dip: { from: 25, to: 26, floor: -0.6 } },
   /** A gap that needs a loud jump: one Bird jumping alone is held back by the Rope. */
   together: { from: 34, to: 35.8 },
   /** A pit with a floor: a Bird that drops in is caught, then climbs or is hauled out. */
@@ -49,7 +53,7 @@ export const OPENING: Piece = {
     { from: STEPS.pit.from, to: STEPS.pit.to, height: STEPS.pit.floor },
     { from: STEPS.pit.to, to: STEPS.end, height: 0 },
   ].map(course),
-  ceilings: [{ from: STEPS.roof.from, to: STEPS.roof.to, height: 1.8 }].map(course),
+  ceilings: [{ from: STEPS.roof.from, to: STEPS.roof.to, height: STEPS.roof.height }].map(course),
 };
 
 /** The hints, one per teaching step, in the order they are met. */

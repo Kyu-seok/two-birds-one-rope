@@ -38,7 +38,8 @@ export const MEDIUM_PIECES: readonly Piece[] = [
     ceilings: [],
   },
   {
-    // Wider than the Easy one, under a lower ceiling: only a soft hop gets across.
+    // A gap under a ceiling: a hop well short of Full Voice gets across, a loud one bonks. The
+    // ceiling is high enough for a voice that misses by a few dB.
     name: "ceiling gap",
     tier: "medium",
     length: 11,
@@ -46,7 +47,7 @@ export const MEDIUM_PIECES: readonly Piece[] = [
       { from: 0, to: 5, height: 0 },
       { from: 6.2, to: 11, height: 0 },
     ],
-    ceilings: [{ from: 2.5, to: 8.5, height: 1.7 }],
+    ceilings: [{ from: 2.5, to: 8.5, height: 2.3 }],
   },
   {
     // A platform shuttles 3.4 m across a 7 m gap every 6 s. Hop on together, ride, hop off together.
@@ -80,46 +81,46 @@ export const HARD_PIECES: readonly Piece[] = [
     ceilings: [{ from: 9, to: 12, height: 3.4 }],
   },
   {
-    // A headwind blows for 2 s in every 4 s: a Bird can still walk into it, but a jump into it falls
-    // short. Jump in the calm.
+    // A headwind over the gap blows for 3.25 s in every 4.5 s. A jump into it leaves the edge but
+    // falls short, into the gap, to hang from the Rope. Jump in the calm.
     name: "gusts",
     tier: "hard",
-    length: 12,
+    length: 11.5,
     ground: [
       { from: 0, to: 5, height: 0 },
-      { from: 6.8, to: 12, height: 0 },
+      { from: 6.5, to: 11.5, height: 0 },
     ],
     ceilings: [],
-    gusts: [{ from: 0, to: 9, push: -1.5, period: 4, on: 2 }],
+    gusts: [{ from: 5, to: 6.5, push: -1.5, period: 4.5, on: 3.25 }],
   },
   {
-    // Narrow pillars, 2.2 m apart: a jump too soft falls short, one too loud overshoots. The Rope
-    // keeps the Birds a pillar apart at most, so they go in step: as the one in front jumps to
-    // the next pillar, the other jumps onto the one it left.
+    // Two narrow pillars, 1.4 m wide and 1.1 m apart: a jump too soft falls short. One too loud
+    // overshoots only if it takes off near the edge, as a Bird does whose voice goes quiet a
+    // moment late while it walks up: a Full Voice jump from a dead stop half a metre short still
+    // lands. The Rope keeps the Birds a pillar apart at most, so they go in step: as the one in
+    // front jumps to the next pillar, the other jumps onto the one it left.
     name: "narrow pillars",
     tier: "hard",
-    length: 18,
+    length: 16,
     ground: [
       { from: 0, to: 5, height: 0 },
-      { from: 6.5, to: 7.2, height: 0 },
-      { from: 8.7, to: 9.4, height: 0 },
-      { from: 10.9, to: 11.6, height: 0 },
-      { from: 13.1, to: 18, height: 0 },
+      { from: 6, to: 7.4, height: 0 },
+      { from: 8.5, to: 9.9, height: 0 },
+      { from: 11, to: 16, height: 0 },
     ],
     ceilings: [],
   },
   {
-    // Three small gaps and short landings under a low ceiling: soft, precise hops all the way.
+    // Two gaps in a row under a ceiling: both Birds must keep under it hop after hop. Each hop is
+    // a chance for a voice to miss, so two gaps, not more, with room to land between them.
     name: "ceiling run",
     tier: "hard",
     length: 17,
     ground: [
       { from: 0, to: 4, height: 0 },
-      { from: 5, to: 6.4, height: 0 },
-      { from: 7.4, to: 8.8, height: 0 },
-      { from: 9.8, to: 11.2, height: 0 },
-      { from: 12.2, to: 17, height: 0 },
+      { from: 5, to: 7.4, height: 0 },
+      { from: 8.4, to: 17, height: 0 },
     ],
-    ceilings: [{ from: 2.5, to: 14, height: 1.6 }],
+    ceilings: [{ from: 2.5, to: 10.4, height: 2.4 }],
   },
 ];

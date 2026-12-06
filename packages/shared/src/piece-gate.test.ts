@@ -6,9 +6,10 @@ import { carelessnessOf } from "./teeth.ts";
 import { thresholdsFor } from "./thresholds.ts";
 
 /**
- * The CI gate (ADR 0009): every Piece in the catalog, and the whole Opening, played by pairs of
- * Human Models and held to its Tier's thresholds. A Piece failing today is a known failure, so CI
- * stays green; fixing it makes its row here fail until it is taken off the list.
+ * The CI gate (ADR 0009): every Piece in the catalog, the Opening's roof hopped only, and the
+ * whole Opening, played by pairs of Human Models and held to its Tier's thresholds (the Opening's
+ * own for the last two). A Piece failing today is a known failure, so CI stays green; fixing it
+ * makes its row here fail until it is taken off the list.
  */
 
 /**
@@ -25,17 +26,10 @@ type Gate = "Fair" | "Teeth";
  * test agrees with. Remove one once it passes.
  */
 const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
-  // A voice's peak misses by more than the soft hop under a low ceiling allows (#19).
+  // A voice's peak misses by more than the soft hop under a low ceiling allows (#19). No shape
+  // passes both bars with the Human Model's voice error: a Full Voice jump must bonk, which caps
+  // the top of the Thrust window just under Full Voice (#30).
   { piece: "low ceiling", gate: "Fair" },
-  { piece: "ceiling gap", gate: "Fair" },
-  { piece: "ceiling run", gate: "Fair" },
-  // Too loud overshoots the next pillar, too soft falls short: the window is too narrow (#20).
-  { piece: "narrow pillars", gate: "Fair" },
-  // Careful pairs cross it most often at Full Voice, and 6 dB softer still crosses a 1 m gap more
-  // often than not (39% fail of 200; 45% of 20: near the 50% bar).
-  { piece: "small gap", gate: "Teeth" },
-  // Pairs that hop without waiting for the calm still cross: the near-full hop the gap takes beats the gust, or they hop again (#20).
-  { piece: "gusts", gate: "Teeth" },
 ];
 
 const memo = new Map<string, CheckResult>();

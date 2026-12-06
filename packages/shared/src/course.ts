@@ -126,12 +126,14 @@ const START_X = -30;
 export const PIECES: readonly Piece[] = [
   flat("flat walk", 8),
   {
+    // 1.3 m: a careful hop clears it, a hop 6 dB softer mostly falls short. Wide enough that the
+    // softest jumps fall short, so too soft is punished.
     name: "small gap",
     tier: "easy",
     length: 8,
     ground: [
       { from: 0, to: 4, height: 0 },
-      { from: 5, to: 8, height: 0 },
+      { from: 5.3, to: 8, height: 0 },
     ],
     ceilings: [],
   },

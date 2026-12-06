@@ -3,7 +3,7 @@ import { PIECES } from "./course.ts";
 import { checkPiece } from "./fairness.ts";
 import { FLAWLESS } from "./human-model.ts";
 import { OPENING, OPENING_START } from "./opening.ts";
-import { CHECKS, GATED_CHECKS, findCheck, openingStretches } from "./piece-checks.ts";
+import { CHECKS, GATED_CHECKS, findCheck, openingRoofHopOnly, openingStretches } from "./piece-checks.ts";
 
 describe("the checks the report makes", () => {
   it("are every Piece in the catalog, the Opening's stretches with its roof also hopped only, and the whole Opening", () => {
@@ -11,15 +11,15 @@ describe("the checks the report makes", () => {
       ...PIECES.map((p) => p.name),
       "opening hop",
       "opening roof",
-      "opening roof (hop only)",
+      openingRoofHopOnly.name,
       "opening together gap",
       "opening pit",
       "opening",
     ]);
   });
 
-  it("gate every Piece in the catalog and the whole Opening, not its stretches", () => {
-    expect(GATED_CHECKS.map((c) => c.name)).toEqual([...PIECES.map((p) => p.name), "opening"]);
+  it("gate every Piece in the catalog, the Opening's roof hopped only, and the whole Opening, not its other stretches", () => {
+    expect(GATED_CHECKS.map((c) => c.name)).toEqual([...PIECES.map((p) => p.name), openingRoofHopOnly.name, "opening"]);
   });
 
   it("cover the Opening from the start line to its end with consecutive stretches: the first hop, the roof, the together gap, the pit", () => {
@@ -53,7 +53,7 @@ describe("the whole Opening, checked stretch by stretch", () => {
 
 describe("the Opening's roof, hopped only", () => {
   it("is checked with hops alone, never by dropping into the dip and climbing out", () => {
-    const { plan } = checkPiece(findCheck("opening roof (hop only)"), { model: FLAWLESS, tries: 1 });
+    const { plan } = checkPiece(openingRoofHopOnly, { model: FLAWLESS, tries: 1 });
     expect(plan!.moves.map((m) => m.kind)).toEqual(["hop"]);
   });
 });
