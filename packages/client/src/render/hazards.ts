@@ -1,16 +1,16 @@
 /**
- * Each Hazard in its own flat pastel material, drawn from the same Piece data and Run clock the
+ * Each hazard in its own flat pastel material, drawn from the same Piece data and Run clock the
  * server collides with: a crumbling platform is a biscuit, a moving one a plank hung on strings with
  * cloth hanging from it down to the bottom of the screen (the server holds it solid all the way down),
  * a low ceiling a curtain and a Gust curling wind ribbons. What moves here (a biscuit's shake,
- * crumbs, ribbons) moves inside or around a Hazard, never its edges.
+ * crumbs, ribbons) moves inside or around a hazard, never its edges.
  */
 import { hasCrumbled, isBlowing, type Course, type Crumbling, type Gust, type Layout, type PlacedSpan, type Span } from "@tbob/shared";
 import { groundBox, type BoxColors, type GroundLook, type Rect } from "./course.ts";
 import { INK, mix, type Palette } from "./palette.ts";
 import type { View } from "./view.ts";
 
-/** Each Hazard's materials, by day. */
+/** Each hazard's materials, by day. */
 const DAYLIT = {
   biscuit: { top: "#f3d9a4", grass: "#e6bf7a", soil: "#efcf94", soilStripe: "#e6c283", wall: "#d4ab6b" } as BoxColors,
   hole: "#c99a5a",
@@ -22,11 +22,11 @@ const DAYLIT = {
 };
 export type HazardColors = typeof DAYLIT;
 
-/** The moonlight every Hazard colour leans toward at night, and how far it leans at full night. */
+/** The moonlight every hazard colour leans toward at night, and how far it leans at full night. */
 const MOONLIGHT = "#6a6bd4";
 const MOONLIT = 0.5;
 
-/** Each Hazard's materials under `pal`'s light: by day as they are, moonlit like the Course at night. */
+/** Each hazard's materials under `pal`'s light: by day as they are, moonlit like the Course at night. */
 export function hazardColors(pal: Palette): HazardColors {
   const t = MOONLIT * pal.night;
   const lit = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, c]) => [k, mix(c as string, MOONLIGHT, t)])) as T;
@@ -92,7 +92,7 @@ const HEM = 6;
 const FOLD = 5;
 
 /**
- * Everything on the Hazards beyond their boxes, drawn over the Course: biscuit holes jiggling as
+ * Everything on the hazards beyond their boxes, drawn over the Course: biscuit holes jiggling as
  * it shakes, crumbs, the strings a plank hangs on, and low ceilings as curtains.
  */
 export function drawHazards(

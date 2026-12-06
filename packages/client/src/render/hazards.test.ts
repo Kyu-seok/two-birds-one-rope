@@ -131,7 +131,7 @@ describe("a moving platform", () => {
   });
 });
 
-describe("Hazards at night", () => {
+describe("hazards at night", () => {
   const night = paletteAt(timesOfDay().night);
   const faces = (pal: typeof DAY) => {
     const c = hazardColors(pal);

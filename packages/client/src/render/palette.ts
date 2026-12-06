@@ -48,7 +48,7 @@ export const DAWN: Palette = {
   night: 0,
 };
 
-/** Full day: the prototype's 120 m palette (variant A). */
+/** Full day, as Hard Pieces start: blue sky, green ledges on sandy soil. */
 export const DAY: Palette = {
   skyTop: "#a6d8f4",
   skyBottom: "#fdf6ec",

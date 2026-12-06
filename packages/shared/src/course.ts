@@ -205,7 +205,8 @@ export const TIER_RAMP: Readonly<Record<Tier, RampStretch>> = {
 
 /**
  * How likely each Tier is for the next Piece at `distance` meters (counted, like Distance, from
- * where the random Pieces begin). All Easy at the start; Medium creeps in after 30 m and Hard after 120 m, until Easy is rare.
+ * where the random Pieces begin). All Easy at the start; Medium and then Hard creep in where
+ * `TIER_RAMP` says, until Easy is rare.
  */
 export function tierWeights(distance: number): Record<Tier, number> {
   const ramp = ({ start, span }: RampStretch) => Math.min(1, Math.max(0, (distance - start) / span));
