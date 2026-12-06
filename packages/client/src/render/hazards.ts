@@ -7,16 +7,39 @@
  */
 import { hasCrumbled, isBlowing, type Course, type Crumbling, type Gust, type Layout, type PlacedSpan, type Span } from "@tbob/shared";
 import { groundBox, type BoxColors, type GroundLook, type Rect } from "./course.ts";
-import { INK, type Palette } from "./palette.ts";
+import { INK, mix, type Palette } from "./palette.ts";
 import type { View } from "./view.ts";
 
-const BISCUIT: BoxColors = { top: "#f3d9a4", grass: "#e6bf7a", soil: "#efcf94", soilStripe: "#e6c283", wall: "#d4ab6b" };
-const BISCUIT_HOLE = "#c99a5a";
-const CRUMB = "#d9ae6c";
-const PLANK = { top: "#e8c9b0", front: "#d4ab8e", edge: "#c09678" };
-/** The cloth hung from a plank: its face, the shadows of its folds, and its side walls. */
-const DRAPE: BoxColors = { top: PLANK.top, grass: PLANK.front, soil: "#c7b8d8", soilStripe: "#c7b8d8", wall: "#ad9cc2" };
-const DRAPE_FOLD = "#b9a9cc";
+/** Each Hazard's materials, by day. */
+const DAYLIT = {
+  biscuit: { top: "#f3d9a4", grass: "#e6bf7a", soil: "#efcf94", soilStripe: "#e6c283", wall: "#d4ab6b" } as BoxColors,
+  hole: "#c99a5a",
+  crumb: "#d9ae6c",
+  plank: { top: "#e8c9b0", front: "#d4ab8e", edge: "#c09678" },
+  /** The cloth hung from a plank: its face and side walls (its top and grass band are the plank's). */
+  drape: { top: "#e8c9b0", grass: "#d4ab8e", soil: "#c7b8d8", soilStripe: "#c7b8d8", wall: "#ad9cc2" } as BoxColors,
+  fold: "#b9a9cc",
+};
+export type HazardColors = typeof DAYLIT;
+
+/** The moonlight every Hazard colour leans toward at night, and how far it leans at full night. */
+const MOONLIGHT = "#6a6bd4";
+const MOONLIT = 0.5;
+
+/** Each Hazard's materials under `pal`'s light: by day as they are, moonlit like the Course at night. */
+export function hazardColors(pal: Palette): HazardColors {
+  const t = MOONLIT * pal.night;
+  const lit = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).map(([k, c]) => [k, mix(c as string, MOONLIGHT, t)])) as T;
+  return {
+    biscuit: lit(DAYLIT.biscuit),
+    hole: mix(DAYLIT.hole, MOONLIGHT, t),
+    crumb: mix(DAYLIT.crumb, MOONLIGHT, t),
+    plank: lit(DAYLIT.plank),
+    drape: lit(DAYLIT.drape),
+    fold: mix(DAYLIT.fold, MOONLIGHT, t),
+  };
+}
+
 const STRING = `${INK}99`;
 const GUST = "#ffffffcc";
 /** How thick a moving platform's plank is drawn (m). */
@@ -30,9 +53,9 @@ const HOLE_EVERY = 16;
 const HOLE = 2;
 
 /** How each ground span looks: a crumbling one a biscuit, a moving one a plank. */
-export const hazardLook: GroundLook = (g: PlacedSpan) => {
-  if (g.crumble) return { colors: BISCUIT };
-  if (g.move) return { colors: DRAPE };
+export const hazardLook: GroundLook = (g: PlacedSpan, pal: Palette) => {
+  if (g.crumble) return { colors: hazardColors(pal).biscuit };
+  if (g.move) return { colors: hazardColors(pal).drape };
   return {};
 };
 
@@ -82,15 +105,16 @@ export function drawHazards(
   crumbling: Crumbling,
   reducedMotion: boolean,
 ) {
+  const colors = hazardColors(pal);
   for (const g of near.ground) {
-    if (g.crumble) drawBiscuit(ctx, groundBox(g, view).front, view, crumbleShake(g, crumbling[g.key], time), time);
+    if (g.crumble) drawBiscuit(ctx, groundBox(g, view).front, view, crumbleShake(g, crumbling[g.key], time), time, colors);
     if (g.move) {
-      drawPlank(ctx, view, g);
+      drawPlank(ctx, view, g, colors);
       drawStrings(ctx, view, g);
     }
   }
 
-  ctx.fillStyle = CRUMB;
+  ctx.fillStyle = colors.crumb;
   for (const c of crumbs(course, view.left, view.right, time, crumbling, reducedMotion)) {
     ctx.fillRect(view.x(c.x) - c.size / 2, view.y(c.y) - c.size / 2, c.size, c.size);
   }
@@ -108,7 +132,7 @@ export function drawHazards(
 }
 
 /** A biscuit's front face: rows of docking holes that jiggle inside it as it shakes, its edges still. */
-function drawBiscuit(ctx: CanvasRenderingContext2D, front: Rect, view: View, shake: number, time: number) {
+function drawBiscuit(ctx: CanvasRenderingContext2D, front: Rect, view: View, shake: number, time: number, colors: HazardColors) {
   const bottom = Math.min(view.h, front.y + front.h);
   if (front.y >= bottom) return;
   const dx = shake * SHAKE_PX * Math.sin(time * 60);
@@ -117,7 +141,7 @@ function drawBiscuit(ctx: CanvasRenderingContext2D, front: Rect, view: View, sha
   ctx.beginPath();
   ctx.rect(front.x, front.y, front.w, bottom - front.y);
   ctx.clip();
-  ctx.fillStyle = BISCUIT_HOLE;
+  ctx.fillStyle = colors.hole;
   for (let row = 0, y = front.y + HOLE_EVERY; y < bottom; row++, y += HOLE_EVERY) {
     for (let x = front.x + (row % 2 ? HOLE_EVERY : HOLE_EVERY / 2); x < front.x + front.w; x += HOLE_EVERY) {
       ctx.fillRect(x + dx - HOLE / 2, y + dy - HOLE / 2, HOLE, HOLE);
@@ -127,18 +151,18 @@ function drawBiscuit(ctx: CanvasRenderingContext2D, front: Rect, view: View, sha
 }
 
 /** A plank and the cloth hung from it, folds and all: solid to the bottom of the screen. */
-function drawPlank(ctx: CanvasRenderingContext2D, view: View, g: Span) {
+function drawPlank(ctx: CanvasRenderingContext2D, view: View, g: Span, colors: HazardColors) {
   const { plank, drape } = plankAndDrape(g, view);
   if (drape.h > 0) {
-    ctx.fillStyle = DRAPE.soil;
+    ctx.fillStyle = colors.drape.soil;
     ctx.fillRect(drape.x, drape.y, drape.w, drape.h);
-    ctx.fillStyle = DRAPE_FOLD;
+    ctx.fillStyle = colors.fold;
     const n = Math.max(2, Math.round((g.to - g.from) / FOLD_EVERY));
     for (let i = 1; i < n; i++) ctx.fillRect(drape.x + (drape.w * i) / n - FOLD / 2, drape.y, FOLD, drape.h);
   }
-  ctx.fillStyle = PLANK.front;
+  ctx.fillStyle = colors.plank.front;
   ctx.fillRect(plank.x, plank.y, plank.w, plank.h);
-  ctx.fillStyle = PLANK.edge;
+  ctx.fillStyle = colors.plank.edge;
   ctx.fillRect(plank.x, plank.y + plank.h - 2, plank.w, 2);
 }
 

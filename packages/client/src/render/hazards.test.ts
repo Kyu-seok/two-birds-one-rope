@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { courseOf } from "@tbob/shared";
 import { groundBox } from "./course.ts";
-import { crumbleShake, crumbs, curtain, gustRibbons, plankAndDrape } from "./hazards.ts";
+import { contrast, luminance } from "../testing.ts";
+import { crumbleShake, crumbs, curtain, gustRibbons, hazardColors, plankAndDrape } from "./hazards.ts";
+import { DAY, paletteAt, timesOfDay } from "./palette.ts";
 import { viewFor } from "./view.ts";
 
 // Blows forward at 2 m/s over 10..14 m for the first 2 s of every 5 s.
@@ -126,5 +128,23 @@ describe("a moving platform", () => {
     const { plank, drape } = plankAndDrape(platform, view);
     expect(plank.h).toBeGreaterThan(5);
     expect(drape.h).toBeGreaterThan(plank.h);
+  });
+});
+
+describe("Hazards at night", () => {
+  const night = paletteAt(timesOfDay().night);
+  const faces = (pal: typeof DAY) => {
+    const c = hazardColors(pal);
+    return [c.biscuit.soil, c.plank.front, c.drape.soil];
+  };
+
+  it("are moonlit like the Course: dimmer than by day", () => {
+    const [byDay, byNight] = [faces(DAY), faces(night)];
+    byNight.forEach((c, i) => expect(luminance(c)).toBeLessThan(luminance(byDay[i]!)));
+  });
+
+  it("still stand out from the dark of a gap as well as by day", () => {
+    const [byDay, byNight] = [faces(DAY), faces(night)];
+    byNight.forEach((c, i) => expect(contrast(c, night.chasm)).toBeGreaterThanOrEqual(contrast(byDay[i]!, DAY.chasm)));
   });
 });

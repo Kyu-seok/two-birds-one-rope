@@ -74,7 +74,7 @@ const STRIPE_EVERY = 26;
 const STRIPE = 9;
 
 /** How a ground span differs from plain ground: its own colours. Every span is solid to the bottom, as the server collides with it. */
-export type GroundLook = (g: PlacedSpan) => { colors?: BoxColors };
+export type GroundLook = (g: PlacedSpan, pal: Palette) => { colors?: BoxColors };
 
 /**
  * The Course from the same Piece data and Run clock the server collides with, as boxes seen from
@@ -84,7 +84,7 @@ export type GroundLook = (g: PlacedSpan) => { colors?: BoxColors };
 export function drawCourse(ctx: CanvasRenderingContext2D, view: View, pal: Palette, near: Layout, look: GroundLook) {
   const plain: BoxColors = { top: pal.top, grass: pal.grass, soil: pal.soil, soilStripe: pal.soilStripe, wall: pal.wall };
   const ground = near.ground.map((g) => {
-    const { colors = plain } = look(g);
+    const { colors = plain } = look(g, pal);
     return { box: groundBox(g, view), colors };
   });
   const ceilings = near.ceilings.map((c) => ceilingBox(c, view));

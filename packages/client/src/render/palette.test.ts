@@ -2,17 +2,9 @@ import { TIER_RAMP } from "@tbob/shared";
 import { BIRDS } from "@tbob/shared";
 import { describe, expect, it } from "vitest";
 import { BIRD_COLORS } from "./birds.ts";
+import { channels, contrast, luminance } from "../testing.ts";
 import { DAY, followDistance, paletteAt, timesOfDay, type Palette } from "./palette.ts";
 
-const channels = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
-/** Relative luminance (WCAG), 0 for black to 1 for white. */
-function luminance(c: string): number {
-  const [r, g, b] = channels(c).map((v) => {
-    const s = v / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-}
 const colourKeys = (pal: Palette) => (Object.keys(pal) as (keyof Palette)[]).filter((k) => typeof pal[k] === "string");
 
 
@@ -71,12 +63,6 @@ describe("the palette along a Run", () => {
     }
   });
 });
-
-/** WCAG contrast ratio between two colours: 1 (none) to 21 (black on white). */
-function contrast(a: string, b: string): number {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi! + 0.05) / (lo! + 0.05);
-}
 
 describe("reading the Course at night", () => {
   const t = timesOfDay();
