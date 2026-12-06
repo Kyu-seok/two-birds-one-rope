@@ -4,6 +4,8 @@
 
 ## Seeing a change working
 
+`npm test` runs everything CI runs; the pre-commit hook runs only `npm run test:fast`, leaving out the slow Human Model checks listed in `vitest.config.ts`.
+
 `npm run smoke` is the one command for a live check: it starts the real server on a free port with a throwaway score database, has two scripted bots play in one Room, prints a timeline of Run phases, Distance and Run End, and shuts it all down (also on error or Ctrl-C). It exits 0 if a Run got going. Options: `--thrust 0.7`, `--seconds 15`, `--drop pink@5` (that Bird drops at 5 s and rejoins with the same Browser ID 3 s later). The first Run plays the Opening (Distance 0 m); the bots then name a Team, so later Runs count Distance on the random Pieces.
 
 Changing a Piece or `PHYSICS`: `npm run fairness` (add `-- "<piece>" --vary <setting>` to sweep one setting); a fix proves itself by coming off `KNOWN_FAILURES` in `piece-gate.test.ts`. Why: ADR 0009.
@@ -16,7 +18,7 @@ To play by hand, `npm run dev` starts the server and client. With no mic or keyb
 
 ## Deploying
 
-Production is the mini PC behind a Cloudflare Tunnel (ADR 0006): `compose.yaml` on `127.0.0.1:8100`. Every push to `main` deploys itself once Check passes: the `deploy` job in `.github/workflows/check.yml` runs on a self-hosted runner on the mini PC (label `two-birds-deploy`). Setting the mini PC up (`scripts/deploy-minipc.sh`, then `scripts/setup-deploy-runner.sh`) needs a human at home in their own terminal, not an agent.
+Production is the mini PC behind a Cloudflare Tunnel (ADR 0006): `compose.yaml` on `127.0.0.1:8100`. Every push to `main` deploys itself once Check passes: the `deploy` job in `.github/workflows/check.yml` runs on a self-hosted runner on the mini PC (label `two-birds-deploy`). Setting the mini PC up (`scripts/deploy-minipc.sh`, then `scripts/setup-deploy-runner.sh`) needs a human at home in their own terminal, not an agent. To see whether main is live, `gh run list --workflow check.yml --branch main --limit 1`: a `deploy` job stuck `pending` means the mini PC's runner is offline, which only a human at home can fix.
 
 ## Agent skills
 
