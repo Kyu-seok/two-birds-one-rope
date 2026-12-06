@@ -131,7 +131,8 @@ export function timesOfDay(ramp: Readonly<Record<Tier, RampStretch>> = TIER_RAMP
 
 const hex = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 
-function mix(a: string, b: string, t: number): string {
+/** `a` blended `t` (0..1) of the way to `b`, both `#rrggbb`. */
+export function mix(a: string, b: string, t: number): string {
   const [x, y] = [hex(a), hex(b)];
   return "#" + x.map((v, i) => Math.round(v + (y[i]! - v) * t).toString(16).padStart(2, "0")).join("");
 }

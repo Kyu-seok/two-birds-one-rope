@@ -1,6 +1,6 @@
 import type { BirdState, PerBird, Span } from "@tbob/shared";
 import type { Face, Squash } from "./effects.ts";
-import { INK } from "./palette.ts";
+import { INK, mix } from "./palette.ts";
 import { PX_PER_M, type Px, type View } from "./view.ts";
 
 /** A Bird's body sits this far above its feet. */
@@ -144,13 +144,6 @@ export function drawRope(ctx: CanvasRenderingContext2D, view: View, a: BirdState
     ctx.stroke();
   }
   ctx.restore();
-}
-
-/** `a` blended `t` (0..1) of the way to `b`, both `#rrggbb`. */
-function mix(a: string, b: string, t: number): string {
-  const ch = (s: string, i: number) => Number.parseInt(s.slice(1 + 2 * i, 3 + 2 * i), 16);
-  const out = [0, 1, 2].map((i) => Math.round(ch(a, i) + (ch(b, i) - ch(a, i)) * t).toString(16).padStart(2, "0"));
-  return `#${out.join("")}`;
 }
 
 /** A Bird's flat shadow (`shadowUnder`) on the surface below it. */
