@@ -12,6 +12,7 @@
     "smoke": "tsx packages/server/src/smoke.ts",
     "fairness": "tsx packages/shared/src/fairness-cli.ts",
     "test": "vitest run",
+    "test:fast": "vitest run --project fast",
     "prepare": "husky"
   },
   "devDependencies": {
