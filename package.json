@@ -11,6 +11,7 @@
     "bot": "npm run bot --workspace=@tbob/server --",
     "smoke": "tsx packages/server/src/smoke.ts",
     "fairness": "tsx packages/shared/src/fairness-cli.ts",
+    "voice-test": "tsx packages/shared/src/voice-test-cli.ts",
     "test": "vitest run",
     "test:fast": "vitest run --project fast",
     "prepare": "husky"

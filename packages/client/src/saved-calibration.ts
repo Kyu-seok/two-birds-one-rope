@@ -11,12 +11,15 @@ export function rememberCalibration(storage: KeyValueStore, roomCode: string, ca
   write(storage, CALIBRATION_KEY, JSON.stringify({ room: roomCode, ...calibration }));
 }
 
-/** The Calibration this browser made in `roomCode`, or null if it has none for that Room. */
-export function savedCalibration(storage: KeyValueStore, roomCode: string): Calibration | null {
+/**
+ * The Calibration this browser made in `roomCode`, or null if it has none for that Room. With no
+ * Room, the latest one made in any Room (the Voice Test, which has no Room).
+ */
+export function savedCalibration(storage: KeyValueStore, roomCode?: string): Calibration | null {
   try {
     const saved = JSON.parse(read(storage, CALIBRATION_KEY) ?? "null");
     const { room, noiseFloorDb, fullVoiceDb } = saved ?? {};
-    if (room !== roomCode || !Number.isFinite(noiseFloorDb) || !Number.isFinite(fullVoiceDb)) return null;
+    if ((roomCode !== undefined && room !== roomCode) || !Number.isFinite(noiseFloorDb) || !Number.isFinite(fullVoiceDb)) return null;
     return { noiseFloorDb, fullVoiceDb };
   } catch {
     return null;

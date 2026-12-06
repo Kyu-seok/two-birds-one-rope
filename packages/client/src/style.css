@@ -74,3 +74,10 @@ canvas { display: block; width: 100vw; height: 100vh; }
 #voice-status[hidden] { display: none; }
 #voice-status[data-status="unavailable"] { color: #b33; }
 .hint { font-size: 14px; opacity: 0.8; }
+.vt-count { font-weight: 600; margin-bottom: 0; }
+.vt-stage { display: flex; align-items: center; gap: 12px; }
+.vt-meter { width: 90px; height: 260px; }
+.vt-cue { font-size: 1.3rem; font-weight: 700; }
+.vt-summary { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.vt-summary th, .vt-summary td { padding: 3px 10px 3px 0; text-align: left; }
+.vt-summary th { font-weight: 600; opacity: 0.7; }

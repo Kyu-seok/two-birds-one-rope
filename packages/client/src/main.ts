@@ -1,5 +1,4 @@
 import {
-  SENSITIVITY_DEFAULT,
   SENSITIVITY_MAX,
   SENSITIVITY_MIN,
   TICK_MS,
@@ -20,8 +19,10 @@ import { createRoom, joinRoom, type RoomSocket } from "./net.ts";
 import { createRenderer } from "./render.ts";
 import { loadBrowserId, rememberTeam } from "./identity.ts";
 import { rememberCalibration, savedCalibration } from "./saved-calibration.ts";
+import { rememberSensitivity, savedSensitivity } from "./sensitivity.ts";
 import { setupRunScreen, type Scores } from "./run.ts";
 import { startVoice, type VoiceLink } from "./voice.ts";
+import { VOICE_TEST_MODE, voiceTest } from "./voice-test-page.ts";
 
 const panel = document.getElementById("panel")!;
 const panelBody = document.getElementById("panel-body")!;
@@ -241,21 +242,13 @@ async function enter(roomCode: string) {
   }
 }
 
-const SENSITIVITY_KEY = "tbob.sensitivity";
-
 /** The in-game Sensitivity slider and recalibrate button; the Sensitivity is remembered in this browser. */
 function setupSensitivity() {
   const controls = document.getElementById("controls")!;
   const input = document.getElementById("sensitivity-input") as HTMLInputElement;
   const output = document.getElementById("sensitivity-value") as HTMLOutputElement;
 
-  let value = SENSITIVITY_DEFAULT;
-  try {
-    const saved = Number(localStorage.getItem(SENSITIVITY_KEY));
-    if (saved >= SENSITIVITY_MIN && saved <= SENSITIVITY_MAX) value = saved;
-  } catch {
-    // Storage blocked: keep the default.
-  }
+  let value = savedSensitivity(localStorage);
 
   input.min = String(SENSITIVITY_MIN);
   input.max = String(SENSITIVITY_MAX);
@@ -264,11 +257,7 @@ function setupSensitivity() {
   input.oninput = () => {
     value = Number(input.value);
     output.value = input.value;
-    try {
-      localStorage.setItem(SENSITIVITY_KEY, input.value);
-    } catch {
-      // Storage blocked: the setting lasts for this page only.
-    }
+    rememberSensitivity(localStorage, value);
   };
   // Let Space keep working as the test boost after the slider is used.
   input.onchange = () => input.blur();
@@ -301,4 +290,5 @@ function interpolate(
   };
 }
 
-landing();
+if (VOICE_TEST_MODE) voiceTest(panelBody);
+else landing();

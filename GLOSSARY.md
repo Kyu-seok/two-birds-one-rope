@@ -146,6 +146,10 @@ _Avoid_: Challenge, difficulty
 A one-player check of how closely a real voice hits the Thrust it aims for in a jump. Its results set the Human Model's voice flaws.
 _Avoid_: Accuracy test, calibration test
 
+**Hup**:
+One short burst of voice aimed at a jump at a target Thrust. Its peak is the highest Thrust while it can still shape the jump. A Voice Test is a run of hups.
+_Avoid_: Shout, attempt, trial
+
 **Spread**:
 How far one player's jump peaks scatter around their own average at one target, in Thrust. It is what the Human Model's voice misses by.
 _Avoid_: Error, accuracy, noise

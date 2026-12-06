@@ -20,6 +20,13 @@ describe("Calibration saved in the browser", () => {
     expect(savedCalibration(storage, "FGHJK")).toBeNull();
   });
 
+  it("comes back from any Room when no Room is asked for, as the Voice Test does", () => {
+    const storage = new FakeStorage();
+    rememberCalibration(storage, "ABCDE", CAL);
+
+    expect(savedCalibration(storage)).toEqual(CAL);
+  });
+
   it("reads nothing from junk", () => {
     const storage = new FakeStorage();
     storage.setItem("tbob.calibration", JSON.stringify({ room: "ABCDE", noiseFloorDb: "loud" }));
