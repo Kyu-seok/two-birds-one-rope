@@ -204,7 +204,8 @@ const REDUCED_CRUMBS = 0.3;
 /** How long one dribbled crumb falls, and how long the shower lasts once it gives way (s). */
 const DRIBBLE_FALL = 0.5;
 const SHOWER = 0.9;
-const GRAVITY = 9.8;
+/** How fast crumbs pick up speed as they fall (m/s²): slower than a Bird (`PHYSICS.gravity`), so they can be seen. */
+const CRUMB_FALL = 9.8;
 
 /** Fixed spread of crumb `i` along 0..1. */
 const spread = (i: number) => (i * 0.6180339887) % 1;
@@ -228,7 +229,7 @@ export function crumbs(course: Course, from: number, to: number, time: number, c
         const n = Math.ceil(width * DRIBBLE_PER_M * shake * share);
         for (let k = 0; k < n; k++) {
           const fall = (((time + k * 0.17) % DRIBBLE_FALL) + DRIBBLE_FALL) % DRIBBLE_FALL;
-          out.push({ x: at(k), y: s.height - 0.1 - (GRAVITY / 2) * fall * fall, size: 2 });
+          out.push({ x: at(k), y: s.height - 0.1 - (CRUMB_FALL / 2) * fall * fall, size: 2 });
         }
         return;
       }
@@ -237,7 +238,7 @@ export function crumbs(course: Course, from: number, to: number, time: number, c
       const n = Math.max(1, Math.round(width * SHOWER_PER_M * share));
       for (let k = 0; k < n; k++) {
         // Each crumb starts somewhere in the biscuit's top layer and falls, the heavier ones faster.
-        const drop = (GRAVITY / 2) * falling * falling * (0.7 + 0.3 * spread(k + 7));
+        const drop = (CRUMB_FALL / 2) * falling * falling * (0.7 + 0.3 * spread(k + 7));
         out.push({ x: at(k), y: s.height - 0.05 - (k % 4) * 0.08 - drop, size: 2 + (k % 3) });
       }
     });

@@ -3,7 +3,7 @@
  * and stretch, dust and feathers, the Bonk shake and the haul glow. Everything here only
  * decorates: none of it moves a Bird, a ledge or the shared camera's target.
  */
-import { BIRDS, isOnRope, type Bird, type PerBird, type WorldState } from "@tbob/shared";
+import { BIRDS, isOnRope, type Bird, type BirdState, type PerBird, type WorldState } from "@tbob/shared";
 import type { Moment } from "../moments.ts";
 import { BIRD_COLORS } from "./birds.ts";
 import { PX_PER_M, type View } from "./view.ts";
@@ -91,7 +91,7 @@ export function createEffects({ reducedMotion, random = Math.random }: EffectsOp
 
   const howMany = (n: number) => (reducedMotion() ? Math.ceil(n * REDUCED_PARTICLES) : n);
 
-  function puffDust(bird: Bird, x: number, y: number, speed: number) {
+  function puffDust(bird: Bird, { x, y }: BirdState, speed: number) {
     const n = howMany(Math.min(DUST_MAX, Math.round(DUST_BASE + speed * DUST_PER_SPEED)));
     for (let i = 0; i < n; i++) {
       // Out to both sides along the ground, a little up.
@@ -101,7 +101,7 @@ export function createEffects({ reducedMotion, random = Math.random }: EffectsOp
     }
   }
 
-  function looseFeathers(bird: Bird, x: number, y: number) {
+  function looseFeathers(bird: Bird, { x, y }: BirdState) {
     const n = howMany(FEATHERS);
     for (let i = 0; i < n; i++) {
       particles.push({ kind: "feather", bird, x: x + (random() - 0.5) * 0.5, y: y + 0.3 + random() * 0.3, vx: (random() - 0.5) * 0.8, vy: 0.6 + random() * 0.6, age: 0, life: FEATHER_SECONDS * (0.8 + 0.4 * random()), size: 0.12, phase: random() * Math.PI * 2 });
@@ -112,14 +112,16 @@ export function createEffects({ reducedMotion, random = Math.random }: EffectsOp
     /** The moments between the last two server states, `world` being the newer. */
     react(moments: readonly Moment[], w: WorldState) {
       for (const m of moments) {
-        if (m.kind === "landing") puffDust(m.bird, w.birds[m.bird].x, w.birds[m.bird].y, m.speed);
-        if (m.kind === "fall") looseFeathers(m.bird, w.birds[m.bird].x, w.birds[m.bird].y);
-        if (m.kind === "bonk") bonked = 0;
         if (m.kind === "landing") {
+          puffDust(m.bird, w.birds[m.bird], m.speed);
           happy[m.bird] = HAPPY_SECONDS;
           landed[m.bird] = { amount: Math.min(SQUASH_MAX, m.speed * SQUASH_PER_SPEED), ago: 0 };
+        } else if (m.kind === "bonk") {
+          bonked = 0;
+          dizzy[m.bird] = DIZZY_SECONDS;
+        } else if (m.kind === "fall") {
+          looseFeathers(m.bird, w.birds[m.bird]);
         }
-        if (m.kind === "bonk") dizzy[m.bird] = DIZZY_SECONDS;
       }
     },
 

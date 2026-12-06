@@ -84,8 +84,9 @@ async function enter(roomCode: string) {
 
   let myBird: Bird | null = null;
   let sound: GameSound | null = null;
-  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  const effects = createEffects({ reducedMotion: () => reducedMotion.matches });
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const reducedMotion = () => reduceMotion.matches;
+  const effects = createEffects({ reducedMotion });
   let voice: VoiceLink | null = null;
   let prev: { msg: StateMsg; at: number } | null = null;
   let latest: { msg: StateMsg; at: number } | null = null;
@@ -153,7 +154,7 @@ async function enter(roomCode: string) {
   );
 
   function start() {
-    const draw = createRenderer(canvas, effects);
+    const draw = createRenderer(canvas, effects, reducedMotion);
     let myLoudness = 0;
 
     // Two tabs on one machine share one mic, so holding Space forces full Thrust in this tab

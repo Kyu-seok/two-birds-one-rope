@@ -23,8 +23,11 @@ import { viewFor } from "./view.ts";
 
 export { BIRD_COLORS, BIRD_NAMES } from "./birds.ts";
 
-/** Draws each frame; `effects` hears the game moments (from `main.ts`) and decorates the Birds with them. */
-export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
+/**
+ * Draws each frame; `effects` hears the game moments (from `main.ts`) and decorates the Birds with
+ * them. `reducedMotion` says whether the player asked for less motion (fewer crumbs and wind ribbons).
+ */
+export function createRenderer(canvas: HTMLCanvasElement, effects: Effects, reducedMotion: () => boolean) {
   const ctx = canvas.getContext("2d")!;
   const flapPhase: PerBird<number> = { pink: 0, blue: 0 };
   // Each Bird's voice, shown as rings from its beak.
@@ -32,8 +35,6 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
   let cam: Point | null = null;
   // The Distance the sky shows: the Run's, but sweeping rather than jumping back when a Run starts.
   let skyDistance = 0;
-  // Whether the player asked for less motion: fewer crumbs and wind ribbons.
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   // A clock (s) for things that spin, running whatever the Run does.
   let clock = 0;
 
@@ -72,10 +73,10 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
     ctx.translate(shake.x, shake.y);
     drawChasm(ctx, view, pal);
     drawMarkers(ctx, view);
-    const reducedMotion = reduceMotion.matches;
+    const lessMotion = reducedMotion();
     drawCourse(ctx, view, pal, near, hazardLook);
-    drawHazards(ctx, view, pal, course, near, time, f.world.crumbling, reducedMotion);
-    drawGusts(ctx, view, near, time, reducedMotion);
+    drawHazards(ctx, view, pal, course, near, time, f.world.crumbling, lessMotion);
+    drawGusts(ctx, view, near, time, lessMotion);
     drawHints(ctx, view, pal, course);
     drawNightGlow(ctx, view, pal, f.world.birds);
     for (const bird of BIRDS) {
