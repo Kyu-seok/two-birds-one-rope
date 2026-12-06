@@ -1,7 +1,8 @@
 /**
  * The game, drawn on Canvas 2D as a flat pastel layer cake (PLAN.md, Art). Each part has its own
- * module: `view` (world to screen, depth), `palette` (Scenery and Course colours), `scenery` (sky,
- * clouds, hills, the dark below gaps), `course` (ground and ceiling boxes, markers, hints),
+ * module: `view` (world to screen, depth), `palette` (Scenery and Course colours, following
+ * Distance from dawn to night), `scenery` (sky, clouds, hills, the dark below gaps), `night`
+ * (stars, moon, the glow around each Bird), `course` (ground and ceiling boxes, markers, hints),
  * `hazards` (crumbling and moving platforms, gusts), `birds` (Birds and Rope) and `hud`.
  */
 import { followCamera, type Point } from "../camera.ts";
@@ -10,7 +11,8 @@ import { BIRD_COLORS, drawBird, drawRope } from "./birds.ts";
 import { drawCourse, drawHints, drawMarkers } from "./course.ts";
 import { drawGusts, hazardLook } from "./hazards.ts";
 import { drawHud } from "./hud.ts";
-import { DAY } from "./palette.ts";
+import { drawNightGlow } from "./night.ts";
+import { followDistance, paletteAt } from "./palette.ts";
 import { drawChasm, drawScenery } from "./scenery.ts";
 import { viewFor } from "./view.ts";
 
@@ -34,6 +36,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d")!;
   const flapPhase: PerBird<number> = { pink: 0, blue: 0 };
   let cam: Point | null = null;
+  // The Distance the sky shows: the Run's, but sweeping rather than jumping back when a Run starts.
+  let skyDistance = 0;
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -55,7 +59,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     const target = { x: (pink.x + blue.x) / 2, y: (pink.y + blue.y) / 2 };
     cam = cam ? followCamera(cam, target, f.dt) : target;
     const view = viewFor(w, h, cam);
-    const pal = DAY;
+    skyDistance = followDistance(skyDistance, "distance" in f.run ? f.run.distance : 0, f.dt);
+    const pal = paletteAt(skyDistance);
     const course = runCourse(f.run);
     const near = layoutAt(course, view.left, view.right, time, f.world.crumbling);
 
@@ -65,6 +70,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     drawCourse(ctx, view, pal, near, hazardLook(time, f.world.crumbling));
     drawGusts(ctx, view, near, time);
     drawHints(ctx, view, pal, course);
+    drawNightGlow(ctx, view, pal, f.world.birds);
     drawRope(ctx, view, pink, blue, f.world.ropeLength, near.ground);
     for (const bird of BIRDS) drawBird(ctx, view, f.world.birds[bird], BIRD_COLORS[bird], flapPhase[bird], f.thrust[bird], f.present[bird]);
     drawHud(ctx, f, w, h);

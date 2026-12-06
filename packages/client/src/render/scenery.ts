@@ -1,3 +1,4 @@
+import { drawNightSky } from "./night.ts";
 import type { Palette } from "./palette.ts";
 import { FOCAL, PX_PER_M, TOP_DEPTH, type View } from "./view.ts";
 
@@ -25,13 +26,14 @@ const CLOUD_HEIGHT = 14;
 /** How far below ground level a gap has faded to dark (m). */
 const GAP_DEPTH = 10;
 
-/** The sky, clouds and hills, back to front: everything behind the Course. */
+/** The sky (with stars and moon at night), clouds and hills, back to front: everything behind the Course. */
 export function drawScenery(ctx: CanvasRenderingContext2D, view: View, pal: Palette, time: number) {
   const sky = ctx.createLinearGradient(0, 0, 0, view.h);
   sky.addColorStop(0, pal.skyTop);
   sky.addColorStop(1, pal.skyBottom);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, view.w, view.h);
+  drawNightSky(ctx, view, pal, time);
   drawClouds(ctx, view, pal, time);
   for (const layer of HILLS) drawHills(ctx, view, pal, layer);
 }
