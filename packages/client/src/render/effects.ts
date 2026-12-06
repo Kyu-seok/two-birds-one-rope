@@ -3,7 +3,7 @@
  * and stretch, dust and feathers, the Bonk shake and the haul glow. Everything here only
  * decorates: none of it moves a Bird, a ledge or the shared camera's target.
  */
-import { BIRDS, partnerOf, type Bird, type PerBird, type WorldState } from "@tbob/shared";
+import { BIRDS, isOnRope, type Bird, type PerBird, type WorldState } from "@tbob/shared";
 import type { Moment } from "../moments.ts";
 import { BIRD_COLORS } from "./birds.ts";
 import { PX_PER_M, type View } from "./view.ts";
@@ -125,8 +125,8 @@ export function createEffects({ reducedMotion, random = Math.random }: EffectsOp
 
     /** One drawn frame, `dt` seconds after the last, showing `w`. */
     step(dt: number, w: WorldState) {
-      // Only a hanging Bird climbing takes in Rope.
-      const hauling = world !== null && w.ropeLength < world.ropeLength && BIRDS.some((bird) => isHanging(w, bird));
+      // Only a Bird on the Rope climbing takes in Rope.
+      const hauling = world !== null && w.ropeLength < world.ropeLength && BIRDS.some((bird) => isOnRope(w, bird));
       glow = hauling ? Math.min(1, glow + dt / GLOW_RISE_SECONDS) : Math.max(0, glow - dt / GLOW_FADE_SECONDS);
       world = w;
       for (const bird of BIRDS) {
@@ -175,13 +175,13 @@ export function createEffects({ reducedMotion, random = Math.random }: EffectsOp
       return { x: size * Math.sin(bonked * 90), y: size * Math.cos(bonked * 70) };
     },
 
-    /** How brightly the Rope glows, 0..1: while a hanging Bird is being hauled up. */
+    /** How brightly the Rope glows, 0..1: while a Bird on the Rope is being hauled up. */
     haulGlow(): number {
       return glow;
     },
 
     face(bird: Bird): Face {
-      if (world && isHanging(world, bird)) return "strain";
+      if (world && isOnRope(world, bird)) return "strain";
       if (dizzy[bird] > 0) return "dizzy";
       if (happy[bird] > 0) return "happy";
       return "calm";
@@ -197,13 +197,6 @@ export function createEffects({ reducedMotion, random = Math.random }: EffectsOp
 }
 
 export type Effects = ReturnType<typeof createEffects>;
-
-/** Dropped below ground level, off its feet, its partner standing at or above it: hanging from the Rope. */
-function isHanging(w: WorldState, bird: Bird): boolean {
-  const b = w.birds[bird];
-  const partner = w.birds[partnerOf(bird)];
-  return !b.grounded && b.y < 0 && partner.grounded && partner.y >= 0;
-}
 
 const DUST = "#f3e7d3";
 

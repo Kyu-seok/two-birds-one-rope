@@ -52,6 +52,15 @@ describe("a Bird's face", () => {
     expect(fx.face("pink")).toBe("calm");
   });
 
+  it("strains while swinging on a taut Rope below a partner on a raised ledge, above ground level", () => {
+    const fx = effects();
+    // Pink stands on a ledge 3 m up; blue swings 1 m up, the Rope's full 4 m from it.
+    const swinging = world({ x: 2, y: 3, grounded: true }, { x: 2 + Math.sqrt(12), y: 1, grounded: false }, { ropeLength: 4 });
+    wait(fx, 0.1, swinging);
+    expect(fx.face("blue")).toBe("strain");
+    expect(fx.face("pink")).toBe("calm");
+  });
+
   it("glances at its partner now and then, not all the time, both Birds at different times", () => {
     const fx = effects();
     const glances = { pink: 0, blue: 0, both: 0 };
@@ -176,6 +185,14 @@ describe("the Rope's haul glow", () => {
       fx.step(1 / 60, hanging(length));
       if (tick > 2) expect(fx.haulGlow()).toBeGreaterThan(0.5);
     }
+  });
+
+  it("glows while a swinging Bird above ground level is hauled up", () => {
+    const fx = effects();
+    // Pink stands on a ledge 3 m up; blue swings 1 m up on a taut Rope.
+    const swinging = (ropeLength: number) => world({ x: 2, y: 3, grounded: true }, { x: 2 + Math.sqrt(ropeLength ** 2 - 4), y: 1, grounded: false }, { ropeLength });
+    for (let i = 0; i < 10; i++) fx.step(1 / 60, swinging(4 - i * 0.05));
+    expect(fx.haulGlow()).toBeGreaterThan(0.5);
   });
 
   it("fades once the hauling stops", () => {

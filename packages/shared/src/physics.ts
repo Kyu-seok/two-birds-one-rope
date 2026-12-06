@@ -90,12 +90,11 @@ export function stepWorld(w: WorldState, thrust: Thrusts, dt: number, course: Co
   const before: Around = (x) => layoutAt(course, x - NEAR, x + NEAR, w.time, w.crumbling);
   const after: Around = (x) => layoutAt(course, x - NEAR, x + NEAR, time, w.crumbling);
 
-  // A hanging Bird climbs hand over hand, at its walking pace, taking in Rope. A jump-level voice
-  // swings it instead (see `swung`).
+  // A Bird on the Rope climbs hand over hand, at its walking pace, taking in Rope. A jump-level
+  // voice swings it instead (see `swung`).
   let ropeLength = w.ropeLength;
   for (const bird of BIRDS) {
-    const climbing = isHanging(w.birds, bird) || isSwinging(w.birds[bird], w.birds[partnerOf(bird)], w.ropeLength);
-    if (climbing && thrust[bird] < PHYSICS.jumpThreshold) ropeLength -= walkSpeed(thrust[bird]) * dt;
+    if (isOnRope(w, bird) && thrust[bird] < PHYSICS.jumpThreshold) ropeLength -= walkSpeed(thrust[bird]) * dt;
   }
   ropeLength = Math.max(PHYSICS.ropeLengthMin, ropeLength);
 
@@ -201,6 +200,11 @@ function crumble(was: Crumbling, birds: PerBird<BirdState>, after: Around, time:
     if (Number.parseFloat(key) < behind) delete edit()[key];
   }
   return next ?? was;
+}
+
+/** A Bird hanging or swinging from the Rope: its climbing takes in Rope (see `stepWorld`). */
+export function isOnRope(w: WorldState, bird: Bird): boolean {
+  return isHanging(w.birds, bird) || isSwinging(w.birds[bird], w.birds[partnerOf(bird)], w.ropeLength);
 }
 
 /**
