@@ -4,7 +4,7 @@
  * states. Sound plays them; anything else that reacts to them (dust, feathers, camera shake) can
  * read the same list.
  */
-import { BIRDS, PHYSICS, type Bird, type RunEndReason, type RunState, type WorldState } from "@tbob/shared";
+import { BIRDS, PHYSICS, birdsApart, type Bird, type RunEndReason, type RunState, type WorldState } from "@tbob/shared";
 
 /** One server state as the moment detector reads it. */
 export interface Frame {
@@ -79,10 +79,7 @@ function worldMoments(prev: WorldState, cur: WorldState): Moment[] {
 }
 
 /** How far apart the Birds are (m). */
-function ropeSpan(w: WorldState): number {
-  const { pink, blue } = w.birds;
-  return Math.hypot(blue.x - pink.x, blue.y - pink.y);
-}
+const ropeSpan = (w: WorldState) => birdsApart(w.birds.pink, w.birds.blue);
 
 /** How fast the Birds are moving apart along the Rope (m/s). */
 function separatingSpeed(w: WorldState): number {

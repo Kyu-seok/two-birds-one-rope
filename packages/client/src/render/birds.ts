@@ -1,10 +1,10 @@
-import type { BirdState, PerBird, Span } from "@tbob/shared";
+import { birdsApart, type BirdState, type PerBird, type Span } from "@tbob/shared";
 import type { Face, Squash } from "./effects.ts";
 import { INK, mix } from "./palette.ts";
 import { PX_PER_M, type Px, type View } from "./view.ts";
 
 /** A Bird's body sits this far above its feet. */
-const BODY_Y = 0.38;
+export const BODY_Y = 0.38;
 /** How high a slack Rope lying on the ground is drawn, so it sits on the surface. */
 const ROPE_REST_Y = 0.04;
 const ROPE = "#8a5a32";
@@ -44,7 +44,7 @@ const STRAIN_FROM = 0.1;
 
 /** How strained the Rope looks, 0 (slack) to 1 (the Birds a whole Rope apart). */
 export function ropeStrain(a: BirdState, b: BirdState, length: number): number {
-  const slack = 1 - Math.hypot(b.x - a.x, b.y - a.y) / length;
+  const slack = 1 - birdsApart(a, b) / length;
   return Math.min(1, Math.max(0, 1 - slack / STRAIN_FROM));
 }
 
@@ -69,7 +69,7 @@ export function drawRope(ctx: CanvasRenderingContext2D, view: View, a: BirdState
   const ay = a.y + BODY_Y;
   const bx = b.x;
   const by = b.y + BODY_Y;
-  const dist = Math.hypot(bx - ax, by - ay);
+  const dist = birdsApart(a, b);
   // Rough sag: how far the middle drops for a Rope of this length hung across this distance.
   const sag = dist < length ? Math.sqrt(length * length - dist * dist) / 2 : 0;
   // A quadratic curve's middle sits halfway between its control point and its ends' midpoint,

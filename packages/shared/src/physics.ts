@@ -127,7 +127,7 @@ const TAUT = 0.05;
 
 /** A Bird off the ground, below its partner standing on ground, at the end of a taut Rope. */
 function isSwinging(b: BirdState, anchor: BirdState, length: number): boolean {
-  return !b.grounded && anchor.grounded && b.y < anchor.y && Math.hypot(b.x - anchor.x, b.y - anchor.y) >= length - TAUT;
+  return !b.grounded && anchor.grounded && b.y < anchor.y && birdsApart(b, anchor) >= length - TAUT;
 }
 
 /**
@@ -138,7 +138,7 @@ function swung(w: WorldState, bird: Bird, thrust: number, dt: number): BirdState
   const b = w.birds[bird];
   const anchor = w.birds[partnerOf(bird)];
   if (thrust < PHYSICS.jumpThreshold || !isSwinging(b, anchor, w.ropeLength)) return b;
-  const dist = Math.hypot(b.x - anchor.x, b.y - anchor.y);
+  const dist = birdsApart(b, anchor);
   // Across the Rope, the way the Course goes.
   let tx = -(b.y - anchor.y) / dist;
   let ty = (b.x - anchor.x) / dist;
@@ -200,6 +200,11 @@ function crumble(was: Crumbling, birds: PerBird<BirdState>, after: Around, time:
     if (Number.parseFloat(key) < behind) delete edit()[key];
   }
   return next ?? was;
+}
+
+/** How far apart two Birds are (m), feet to feet. */
+export function birdsApart(a: BirdState, b: BirdState): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
 /** A Bird hanging or swinging from the Rope: its climbing takes in Rope (see `stepWorld`). */

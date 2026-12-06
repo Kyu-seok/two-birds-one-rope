@@ -5,7 +5,7 @@
  * a low ceiling a curtain and a Gust curling wind ribbons. What moves here (a biscuit's shake,
  * crumbs, ribbons) moves inside or around a hazard, never its edges.
  */
-import { hasCrumbled, isBlowing, type Course, type Crumbling, type Gust, type Layout, type PlacedSpan, type Span } from "@tbob/shared";
+import { hasCrumbled, isBlowing, spanKey, type Course, type Crumbling, type Gust, type Layout, type PlacedSpan, type Span } from "@tbob/shared";
 import { groundBox, type BoxColors, type GroundLook, type Rect } from "./course.ts";
 import { INK, mix, type Palette } from "./palette.ts";
 import type { View } from "./view.ts";
@@ -219,7 +219,7 @@ export function crumbs(course: Course, from: number, to: number, time: number, c
   const share = reducedMotion ? REDUCED_CRUMBS : 1;
   for (const { x, piece } of course.piecesBetween(from, to)) {
     piece.ground.forEach((s, i) => {
-      const touched = crumbling[`${x}:${i}`];
+      const touched = crumbling[spanKey(x, i)];
       if (!s.crumble || touched === undefined) return;
       const width = s.to - s.from;
       const at = (k: number) => x + s.from + 0.05 + spread(k) * (width - 0.1);

@@ -1,4 +1,5 @@
-import type { BirdState, PerBird } from "@tbob/shared";
+import { BIRDS, type BirdState, type PerBird } from "@tbob/shared";
+import { BODY_Y } from "./birds.ts";
 import type { Palette } from "./palette.ts";
 import { PX_PER_M, type View } from "./view.ts";
 
@@ -14,8 +15,6 @@ const MOON_R = 22;
 const GLOW = "255, 244, 214";
 const GLOW_R = 1.3;
 const GLOW_ALPHA = 0.45;
-/** A Bird's body sits this far above its feet (as in `birds.ts`). */
-const BODY_Y = 0.38;
 
 /** A fixed, even scatter between 0 and 1 for star `k`, coordinate `c`. */
 function scatter(k: number, c: number): number {
@@ -54,7 +53,8 @@ export function drawNightSky(ctx: CanvasRenderingContext2D, view: View, pal: Pal
 export function drawNightGlow(ctx: CanvasRenderingContext2D, view: View, pal: Palette, birds: PerBird<BirdState>) {
   if (pal.night <= 0) return;
   const r = GLOW_R * PX_PER_M;
-  for (const b of [birds.pink, birds.blue]) {
+  for (const bird of BIRDS) {
+    const b = birds[bird];
     const [x, y] = [view.x(b.x), view.y(b.y + BODY_Y)];
     const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
     glow.addColorStop(0, `rgba(${GLOW}, ${GLOW_ALPHA * pal.night})`);
