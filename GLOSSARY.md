@@ -135,9 +135,21 @@ A Piece is Fair when pairs of Human Models cross it often enough for its Tier.
 _Avoid_: Passable, possible, beatable
 
 **Thrust window**:
-The range of voice, in dB, that a flawless pair can cross a Piece with. A Piece is only as Fair as its window is wide compared with how far a real voice misses.
+The range of Thrust that a flawless pair can cross a Piece with. A Piece is only as Fair as its window is wide compared with how far a real voice misses, measured in Thrust.
 _Avoid_: Margin, tolerance, sweet spot
 
 **Teeth**:
 A Piece has Teeth when careless pairs of Human Models (too loud, too soft, badly timed, or not together) fail it most of the time. A Piece needs to be both Fair and have Teeth.
 _Avoid_: Challenge, difficulty
+
+**Voice Test**:
+A one-player check of how closely a real voice hits the Thrust it aims for in a jump. Its results set the Human Model's voice flaws.
+_Avoid_: Accuracy test, calibration test
+
+**Spread**:
+How far one player's jump peaks scatter around their own average at one target, in Thrust. It is what the Human Model's voice misses by.
+_Avoid_: Error, accuracy, noise
+
+**Bias**:
+How far one player's average jump peak sits from the target, in Thrust. A player can learn it away, so the Human Model leaves it out.
+_Avoid_: Offset, error
