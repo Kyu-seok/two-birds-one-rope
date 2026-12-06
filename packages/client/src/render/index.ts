@@ -3,18 +3,20 @@
  * module: `view` (world to screen, depth), `palette` (Scenery and Course colours, following
  * Distance from dawn to night), `scenery` (sky, clouds, hills, the dark below gaps), `night`
  * (stars, moon, the glow around each Bird), `course` (ground and ceiling boxes, markers, hints),
- * `hazards` (biscuits, planks, curtains, Gusts), `birds` (Birds and Rope), `effects` (what the
- * Birds show of game moments: faces, dust, feathers, shake) and `hud`.
+ * `hazards` (biscuits, planks, curtains, Gusts), `birds` (Birds and Rope), `rings` (each Bird's
+ * voice from its beak), `effects` (what the Birds show of game moments: faces, dust, feathers,
+ * shake) and `hud`.
  */
 import { followCamera, type Point } from "../camera.ts";
 import { BIRDS, layoutAt, partnerOf, runCourse, type Bird, type PerBird, type RunState, type WorldState } from "@tbob/shared";
-import { BIRD_COLORS, drawBird, drawRope, drawShadow, ropeStrain, shadowUnder } from "./birds.ts";
+import { BIRD_COLORS, beakAt, drawBird, drawRope, drawShadow, ropeStrain, shadowUnder } from "./birds.ts";
 import { drawCourse, drawHints, drawMarkers } from "./course.ts";
 import { drawParticles, type Effects } from "./effects.ts";
 import { drawGusts, drawHazards, hazardLook } from "./hazards.ts";
 import { drawHud } from "./hud.ts";
 import { drawNightGlow } from "./night.ts";
 import { followDistance, paletteAt } from "./palette.ts";
+import { createVoiceRings, drawVoiceRings } from "./rings.ts";
 import { drawChasm, drawScenery } from "./scenery.ts";
 import { viewFor } from "./view.ts";
 
@@ -38,6 +40,8 @@ export interface Frame {
 export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
   const ctx = canvas.getContext("2d")!;
   const flapPhase: PerBird<number> = { pink: 0, blue: 0 };
+  // Each Bird's voice, shown as rings from its beak.
+  const voices: PerBird<ReturnType<typeof createVoiceRings>> = { pink: createVoiceRings(), blue: createVoiceRings() };
   let cam: Point | null = null;
   // The Distance the sky shows: the Run's, but sweeping rather than jumping back when a Run starts.
   let skyDistance = 0;
@@ -61,6 +65,7 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
     const { pink, blue } = f.world.birds;
     const time = f.world.time;
     for (const bird of BIRDS) flapPhase[bird] += f.dt * (3 + 18 * f.thrust[bird]);
+    for (const bird of BIRDS) voices[bird].step(f.dt, f.present[bird] ? f.thrust[bird] : 0);
     clock += f.dt;
     effects.step(f.dt, f.world);
 
@@ -100,6 +105,7 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
       };
       drawBird(ctx, view, f.world.birds[bird], BIRD_COLORS[bird], flapPhase[bird], f.thrust[bird], f.present[bird], look);
     }
+    for (const bird of BIRDS) drawVoiceRings(ctx, beakAt(view, f.world.birds[bird]), voices[bird].rings(), BIRD_COLORS[bird]);
     drawParticles(ctx, view, effects.particles());
     ctx.restore();
     drawHud(ctx, f, w, h);
