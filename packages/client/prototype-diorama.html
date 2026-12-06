@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>PROTOTYPE: diorama looks</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
+      canvas { display: block; width: 100vw; height: 100vh; }
+      #proto-bar {
+        position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+        display: flex; align-items: center; gap: 12px; padding: 8px 16px;
+        background: #111c; color: #fff; border-radius: 999px; font-size: 14px;
+        box-shadow: 0 6px 24px #0006; z-index: 10; white-space: nowrap;
+      }
+      #proto-bar button { font: inherit; background: #fff2; color: #fff; border: 0; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+      #proto-bar button:hover { background: #fff4; }
+      #proto-label { min-width: 15em; text-align: center; font-weight: 600; }
+      #proto-bar input { width: 200px; }
+      #proto-note { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); background: #111c; color: #fff; font-size: 12px; padding: 4px 12px; border-radius: 999px; }
+    </style>
+  </head>
+  <body>
+    <div id="proto-note">PROTOTYPE, throw away · Birds' movement is faked; the Course is the real Piece data</div>
+    <canvas id="canvas"></canvas>
+    <div id="proto-bar">
+      <button id="prev" title="Previous variant (←)">◀</button>
+      <span id="proto-label"></span>
+      <button id="next" title="Next variant (→)">▶</button>
+      <label>Distance <input id="distance" type="range" min="-86" max="1000" step="1" /> <output id="distance-out"></output></label>
+      <button id="pause" title="Pause (space)">Pause</button>
+    </div>
+    <script type="module" src="/src/prototype-diorama.ts"></script>
+  </body>
+</html>
