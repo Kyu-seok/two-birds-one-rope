@@ -1,17 +1,20 @@
 /**
  * The game, drawn on Canvas 2D as a flat pastel layer cake (PLAN.md, Art). Each part has its own
- * module: `view` (world to screen, depth), `palette` (Scenery and Course colours), `scenery` (sky,
- * clouds, hills, the dark below gaps), `course` (ground and ceiling boxes, markers, hints),
- * `hazards` (crumbling and moving platforms, gusts), `birds` (Birds and Rope), `effects` (what the Birds show of game moments: faces, dust, shake) and `hud`.
+ * module: `view` (world to screen, depth), `palette` (Scenery and Course colours, following
+ * Distance from dawn to night), `scenery` (sky, clouds, hills, the dark below gaps), `night`
+ * (stars, moon, the glow around each Bird), `course` (ground and ceiling boxes, markers, hints),
+ * `hazards` (biscuits, planks, curtains, Gusts), `birds` (Birds and Rope), `effects` (what the
+ * Birds show of game moments: faces, dust, feathers, shake) and `hud`.
  */
 import { followCamera, type Point } from "../camera.ts";
 import { BIRDS, layoutAt, partnerOf, runCourse, type Bird, type PerBird, type RunState, type WorldState } from "@tbob/shared";
 import { BIRD_COLORS, drawBird, drawRope, drawShadow, ropeStrain, shadowUnder } from "./birds.ts";
 import { drawCourse, drawHints, drawMarkers } from "./course.ts";
 import { drawParticles, type Effects } from "./effects.ts";
-import { drawGusts, hazardLook } from "./hazards.ts";
+import { drawGusts, drawHazards, hazardLook } from "./hazards.ts";
 import { drawHud } from "./hud.ts";
-import { DAY } from "./palette.ts";
+import { drawNightGlow } from "./night.ts";
+import { followDistance, paletteAt } from "./palette.ts";
 import { drawChasm, drawScenery } from "./scenery.ts";
 import { viewFor } from "./view.ts";
 
@@ -36,6 +39,10 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
   const ctx = canvas.getContext("2d")!;
   const flapPhase: PerBird<number> = { pink: 0, blue: 0 };
   let cam: Point | null = null;
+  // The Distance the sky shows: the Run's, but sweeping rather than jumping back when a Run starts.
+  let skyDistance = 0;
+  // Whether the player asked for less motion: fewer crumbs and wind ribbons.
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   // A clock (s) for things that spin, running whatever the Run does.
   let clock = 0;
 
@@ -61,7 +68,8 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
     const target = { x: (pink.x + blue.x) / 2, y: (pink.y + blue.y) / 2 };
     cam = cam ? followCamera(cam, target, f.dt) : target;
     const view = viewFor(w, h, cam);
-    const pal = DAY;
+    skyDistance = followDistance(skyDistance, "distance" in f.run ? f.run.distance : 0, f.dt);
+    const pal = paletteAt(skyDistance);
     const course = runCourse(f.run);
     const near = layoutAt(course, view.left, view.right, time, f.world.crumbling);
 
@@ -72,9 +80,12 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
     ctx.translate(shake.x, shake.y);
     drawChasm(ctx, view, pal);
     drawMarkers(ctx, view);
-    drawCourse(ctx, view, pal, near, hazardLook(time, f.world.crumbling));
-    drawGusts(ctx, view, near, time);
+    const reducedMotion = reduceMotion.matches;
+    drawCourse(ctx, view, pal, near, hazardLook);
+    drawHazards(ctx, view, pal, course, near, time, f.world.crumbling, reducedMotion);
+    drawGusts(ctx, view, near, time, reducedMotion);
     drawHints(ctx, view, pal, course);
+    drawNightGlow(ctx, view, pal, f.world.birds);
     for (const bird of BIRDS) {
       const shadow = shadowUnder(f.world.birds[bird], near.ground);
       if (shadow) drawShadow(ctx, view, shadow);

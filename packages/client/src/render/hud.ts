@@ -4,14 +4,24 @@ import type { Frame } from "./index.ts";
 import { INK } from "./palette.ts";
 
 const METER_BG = "#ffffff99";
+/** A pale edge around the HUD's text, so it reads over any sky, dawn to night. */
+const HALO = "#fffaf0cc";
+
+function text(ctx: CanvasRenderingContext2D, s: string, x: number, y: number) {
+  ctx.strokeStyle = HALO;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = "round";
+  ctx.strokeText(s, x, y);
+  ctx.fillText(s, x, y);
+}
 
 export function drawHud(ctx: CanvasRenderingContext2D, f: Frame, w: number, h: number) {
   ctx.fillStyle = INK;
   ctx.font = "14px system-ui";
   ctx.textAlign = "left";
-  ctx.fillText(`Room ${f.roomCode} · you are ${BIRD_NAMES[f.myBird]}`, 16, 24);
-  if ("distance" in f.run) ctx.fillText(`Distance ${f.run.distance.toFixed(1)} m`, 16, 44);
-  ctx.fillText("Hold Space for full Thrust (test)", 16, 64);
+  text(ctx, `Room ${f.roomCode} · you are ${BIRD_NAMES[f.myBird]}`, 16, 24);
+  if ("distance" in f.run) text(ctx, `Distance ${f.run.distance.toFixed(1)} m`, 16, 44);
+  text(ctx, "Hold Space for full Thrust (test)", 16, 64);
 
   const pingText = (bird: Bird) => {
     const you = bird === f.myBird ? " (you)" : "";
@@ -24,7 +34,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, f: Frame, w: number, h: n
     ctx.fillStyle = BIRD_COLORS[bird];
     ctx.fillRect(w - 16 - ctx.measureText(pingText(bird)).width - 16, 14 + i * 20, 10, 10);
     ctx.fillStyle = INK;
-    ctx.fillText(pingText(bird), w - 16, 24 + i * 20);
+    text(ctx, pingText(bird), w - 16, 24 + i * 20);
   });
 
   if (f.run.phase === "countdown") {
@@ -34,7 +44,7 @@ export function drawHud(ctx: CanvasRenderingContext2D, f: Frame, w: number, h: n
     ctx.textAlign = "center";
     ctx.font = `bold ${Math.round(96 - 32 * through)}px system-ui`;
     ctx.globalAlpha = 1 - 0.6 * through;
-    ctx.fillText(String(n), w / 2, h * 0.32);
+    text(ctx, String(n), w / 2, h * 0.32);
     ctx.globalAlpha = 1;
   }
 
@@ -59,6 +69,6 @@ export function drawHud(ctx: CanvasRenderingContext2D, f: Frame, w: number, h: n
   ctx.textAlign = "left";
   ctx.fillStyle = INK;
   ctx.font = "12px system-ui";
-  ctx.fillText("jump", mx + 28, jumpY + 4);
-  ctx.fillText(`Loudness ${loudnessToDb(f.myLoudness).toFixed(0)} dB · Thrust ${fill.toFixed(2)}`, 16, h - 8);
+  text(ctx, "jump", mx + 28, jumpY + 4);
+  text(ctx, `Loudness ${loudnessToDb(f.myLoudness).toFixed(0)} dB · Thrust ${fill.toFixed(2)}`, 16, h - 8);
 }

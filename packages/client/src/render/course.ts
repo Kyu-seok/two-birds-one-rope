@@ -24,14 +24,14 @@ export interface GroundBox {
   walls: Quad[];
 }
 
-export function groundBox(g: Span, view: View): GroundBox {
+export function groundBox(g: Span, view: View, depth?: number): GroundBox {
   const x0 = view.x(g.from);
   const x1 = view.x(g.to);
   const y = view.y(g.height);
-  const bottom = view.cam.y - WALL_REACH;
+  const bottom = depth === undefined ? view.cam.y - WALL_REACH : g.height - depth;
   return {
     top: [view.at(g.from, g.height, 0), view.at(g.to, g.height, 0), view.at(g.to, g.height, TOP_DEPTH), view.at(g.from, g.height, TOP_DEPTH)],
-    front: { x: x0, y, w: x1 - x0, h: view.h - y },
+    front: { x: x0, y, w: x1 - x0, h: (depth === undefined ? view.h : view.y(bottom)) - y },
     walls: wallsFacingEye(g, g.height, bottom, view),
   };
 }
@@ -73,58 +73,55 @@ export interface BoxColors {
 const GRASS_BAND = 7;
 const STRIPE_EVERY = 26;
 const STRIPE = 9;
-const CEILING_EDGE = 4;
 
-/** How a ground span differs from plain ground: its own colours, and how far (px) it is shaking. */
-export type GroundLook = (g: PlacedSpan) => { colors?: BoxColors; shake: number };
+/**
+ * How a ground span differs from plain ground: its own colours, and, for one that isn't solid
+ * to the bottom of the screen, how thick it is drawn (m).
+ */
+export type GroundLook = (g: PlacedSpan) => { colors?: BoxColors; depth?: number };
 
 /**
  * The Course from the same Piece data and Run clock the server collides with, as boxes seen from
  * a little above. Walls first, then top strips, then front faces, so nearer faces cover further ones.
+ * Low ceilings get only their side walls here: their fronts are curtains (`hazards.ts`).
  */
 export function drawCourse(ctx: CanvasRenderingContext2D, view: View, pal: Palette, near: Layout, look: GroundLook) {
   const plain: BoxColors = { top: pal.top, grass: pal.grass, soil: pal.soil, soilStripe: pal.soilStripe, wall: pal.wall };
   const ground = near.ground.map((g) => {
-    const { colors = plain, shake } = look(g);
-    return { box: groundBox(g, view), colors, shake };
+    const { colors = plain, depth } = look(g);
+    return { box: groundBox(g, view, depth), colors };
   });
   const ceilings = near.ceilings.map((c) => ceilingBox(c, view));
 
-  for (const { box, colors, shake } of ground) {
+  for (const { box, colors } of ground) {
     ctx.fillStyle = colors.wall;
-    for (const wall of box.walls) fillQuad(ctx, wall, shake);
+    for (const wall of box.walls) fillQuad(ctx, wall);
   }
   ctx.fillStyle = pal.ceilingWall;
-  for (const box of ceilings) for (const wall of box.walls) fillQuad(ctx, wall, 0);
+  for (const box of ceilings) for (const wall of box.walls) fillQuad(ctx, wall);
 
-  for (const { box, colors, shake } of ground) {
+  for (const { box, colors } of ground) {
     ctx.fillStyle = colors.top;
-    fillQuad(ctx, box.top, shake);
+    fillQuad(ctx, box.top);
   }
 
-  for (const { box, colors, shake } of ground) {
+  for (const { box, colors } of ground) {
     const { x, y, w } = box.front;
+    const bottom = Math.min(view.h, y + box.front.h);
     if (y >= view.h) continue;
     ctx.fillStyle = colors.soil;
-    ctx.fillRect(x + shake, y, w, view.h - y);
+    ctx.fillRect(x, y, w, bottom - y);
     ctx.fillStyle = colors.grass;
-    ctx.fillRect(x + shake, y, w, GRASS_BAND);
+    ctx.fillRect(x, y, w, Math.min(GRASS_BAND, bottom - y));
     ctx.fillStyle = colors.soilStripe;
-    for (let sy = y + GRASS_BAND + STRIPE_EVERY; sy < view.h; sy += STRIPE_EVERY) ctx.fillRect(x + shake, sy, w, STRIPE);
-  }
-  for (const { front } of ceilings) {
-    if (front.h <= 0) continue;
-    ctx.fillStyle = pal.ceiling;
-    ctx.fillRect(front.x, front.y, front.w, front.h);
-    ctx.fillStyle = pal.ceilingEdge;
-    ctx.fillRect(front.x, front.h - CEILING_EDGE, front.w, CEILING_EDGE);
+    for (let sy = y + GRASS_BAND + STRIPE_EVERY; sy < bottom; sy += STRIPE_EVERY) ctx.fillRect(x, sy, w, Math.min(STRIPE, bottom - sy));
   }
 }
 
-function fillQuad(ctx: CanvasRenderingContext2D, q: Quad, dx: number) {
+function fillQuad(ctx: CanvasRenderingContext2D, q: Quad) {
   ctx.beginPath();
-  ctx.moveTo(q[0][0] + dx, q[0][1]);
-  for (let i = 1; i < 4; i++) ctx.lineTo(q[i]![0] + dx, q[i]![1]);
+  ctx.moveTo(q[0][0], q[0][1]);
+  for (let i = 1; i < 4; i++) ctx.lineTo(q[i]![0], q[i]![1]);
   ctx.closePath();
   ctx.fill();
 }
