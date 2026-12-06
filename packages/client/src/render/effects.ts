@@ -200,10 +200,11 @@ export type Effects = ReturnType<typeof createEffects>;
 
 const DUST = "#f3e7d3";
 
-/** Dust and feathers, in front of the Birds. */
-export function drawParticles(ctx: CanvasRenderingContext2D, view: View, particles: readonly Particle[]) {
+/** The particles of one kind: dust is drawn behind the Birds so it never hides their feet, feathers in front. */
+export function drawParticles(ctx: CanvasRenderingContext2D, view: View, particles: readonly Particle[], kind: Particle["kind"]) {
   ctx.save();
   for (const p of particles) {
+    if (p.kind !== kind) continue;
     const left = 1 - p.age / p.life;
     const x = view.x(p.x);
     const y = view.y(p.y);

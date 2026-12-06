@@ -96,6 +96,7 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
       if (shadow) drawShadow(ctx, view, shadow);
     }
     drawRope(ctx, view, pink, blue, f.world.ropeLength, near.ground, ropeStrain(pink, blue, f.world.ropeLength), effects.haulGlow());
+    drawParticles(ctx, view, effects.particles(), "dust");
     for (const bird of BIRDS) {
       const look = {
         face: effects.face(bird),
@@ -106,7 +107,7 @@ export function createRenderer(canvas: HTMLCanvasElement, effects: Effects) {
       drawBird(ctx, view, f.world.birds[bird], BIRD_COLORS[bird], flapPhase[bird], f.thrust[bird], f.present[bird], look);
     }
     for (const bird of BIRDS) drawVoiceRings(ctx, beakAt(view, f.world.birds[bird]), voices[bird].rings(), BIRD_COLORS[bird]);
-    drawParticles(ctx, view, effects.particles());
+    drawParticles(ctx, view, effects.particles(), "feather");
     ctx.restore();
     drawHud(ctx, f, w, h);
   };
