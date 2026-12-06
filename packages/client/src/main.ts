@@ -19,8 +19,10 @@ import { openMic, type Mic } from "./mic.ts";
 import { createRoom, joinRoom, type RoomSocket } from "./net.ts";
 import { createRenderer } from "./render.ts";
 import { loadBrowserId, rememberTeam } from "./identity.ts";
+import { detectMoments } from "./moments.ts";
 import { rememberCalibration, savedCalibration } from "./saved-calibration.ts";
 import { setupRunScreen, type Scores } from "./run.ts";
+import { createGameSound, setupMuteButton, type GameSound } from "./sound.ts";
 import { startVoice, type VoiceLink } from "./voice.ts";
 
 const panel = document.getElementById("panel")!;
@@ -80,6 +82,7 @@ async function enter(roomCode: string) {
   }
 
   let myBird: Bird | null = null;
+  let sound: GameSound | null = null;
   let voice: VoiceLink | null = null;
   let prev: { msg: StateMsg; at: number } | null = null;
   let latest: { msg: StateMsg; at: number } | null = null;
@@ -96,6 +99,8 @@ async function enter(roomCode: string) {
           myBird = msg.bird;
           chat = setupChat((text) => socket?.send({ type: "chat", text }));
           voice = startVoice(msg.bird, mic.stream ?? null, (signal) => socket?.send({ type: "signal", signal }));
+          sound = createGameSound(localStorage, msg.bird);
+          setupMuteButton(document.getElementById("mute") as HTMLButtonElement, sound);
           panel.hidden = true;
           canvas.hidden = false;
           start();
@@ -126,6 +131,7 @@ async function enter(roomCode: string) {
           break;
         }
         case "state":
+          if (latest) sound?.play(detectMoments(latest.msg, msg));
           // A new Run puts the Birds back at the start: don't smooth them back across the Course.
           prev = latest?.msg.run.phase === msg.run.phase ? latest : null;
           latest = { msg, at: performance.now() };
