@@ -17,3 +17,7 @@ A test that a careless move fails on a Piece (too loud, too soft, mistimed) also
 ## Piece comments state the present
 
 A Piece's comment says its own shape, what it teaches or punishes, and why the numbers are what they are. How it used to be belongs in the commit message. Comparisons with other Pieces belong nowhere: retuning one Piece makes the other's comment false.
+
+## Rules the game owns are read from where it owns them
+
+How the game counts a jump (take-off, boost air time, clamping at full Thrust) lives in `stepBird` in `physics.ts`; how the Human Model voices one lives in `voicing.ts`. Code elsewhere that depends on one of these takes it from there, and its test checks against that code (run `stepBird`, call `voicePeak`), not against a figure from a ticket or comment. A test that restates the rule in its own words agrees with whatever the code got wrong.
