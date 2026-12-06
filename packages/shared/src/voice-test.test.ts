@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { hupPeak, voiceTestStats, type VoiceTestResults } from "./voice-test.ts";
+import { hupPeak, hupTimingProblem, voiceTestStats, type VoiceTestResults } from "./voice-test.ts";
 
 /** A range 20 dB wide: −60 dB is Thrust 0, −40 dB is Thrust 1, so each 2 dB is 0.1 Thrust. */
 const RANGE = { floorDb: -60, fullDb: -40 };
-/** The Loudness of a level in dBFS. */
+/** The Loudness at a dBFS reading. */
 const at = (db: number) => 10 ** (db / 20);
 /** One sample per tick, given as the Thrust each gives in RANGE. */
 const hup = (...thrusts: number[]) => thrusts.map((t) => at(-60 + 20 * t));
@@ -33,6 +33,13 @@ describe("Voice Test hup peak", () => {
     expect(p.riseTicks).toBe(2);
   });
 
+  it("counts the rise of a clamped hup to its first tick at full Thrust, as the game sees it", () => {
+    const p = hupPeak([at(-70), at(-50), at(-39.6), at(-38)], RANGE);
+    expect(p.peakThrust).toBe(1);
+    expect(p.peakDb).toBeCloseTo(-38);
+    expect(p.riseTicks).toBe(2);
+  });
+
   it("counts the rise from the voicing that leads to the peak, not an earlier blip", () => {
     const p = hupPeak(hup(0.2, 0, 0, 0.3, 0.7, 0.8), RANGE);
     expect(p.riseTicks).toBe(3);
@@ -45,6 +52,25 @@ describe("Voice Test hup peak", () => {
   });
 });
 
+describe("Voice Test hup timing", () => {
+  it("takes a hup that starts and peaks inside its window", () => {
+    expect(hupTimingProblem(hup(0, 0, 0.4, 0.8, 0.5, 0, 0, 0, 0, 0, 0, 0, 0), RANGE)).toBeNull();
+  });
+
+  it("keeps a silent hup: one aimed too low to register misses low, and dropping it would shrink the Spread", () => {
+    expect(hupTimingProblem(hup(0, 0, 0, 0), RANGE)).toBeNull();
+  });
+
+  it("asks again for a hup already going when its window opens: its start was missed", () => {
+    expect(hupTimingProblem(hup(0.3, 0.7, 0.5, 0, 0, 0, 0, 0, 0, 0), RANGE)).toBe("early");
+  });
+
+  it("asks again for a hup that takes off too late for its boost to fit in the window", () => {
+    // Take-off at tick 4 of 8: the boost would run to tick 10.
+    expect(hupTimingProblem(hup(0, 0, 0, 0.3, 0.7, 0.8, 0.8, 0.8), RANGE)).toBe("late");
+  });
+});
+
 /** One results file whose hups peak at `peaks[target]`. */
 function results(name: string, peaks: Record<number, number[]>, riseTicks = 3): VoiceTestResults {
   const hups = Object.entries(peaks).flatMap(([target, ps]) =>
@@ -54,14 +80,13 @@ function results(name: string, peaks: Record<number, number[]>, riseTicks = 3): 
 }
 
 describe("Voice Test statistics", () => {
-  it("gives a player's Spread around their own average and their Bias from the target, at each level", () => {
+  it("gives a player's Spread around their own average and their Bias from the target, at each target", () => {
     const stats = voiceTestStats([results("ann", { 0.65: [0.55, 0.65, 0.75], 0.8: [0.7, 0.7, 0.7] })]);
     const [ann] = stats.players;
     expect(ann!.name).toBe("ann");
-    const [low, mid] = ann!.levels;
+    const [low, mid] = ann!.targets;
     expect(low).toMatchObject({ target: 0.65, hups: 3 });
     expect(low!.spread).toBeCloseTo(0.1);
-    expect(low!.spreadDb).toBeCloseTo(2);
     expect(low!.bias).toBeCloseTo(0);
     expect(mid!.spread).toBeCloseTo(0);
     expect(mid!.bias).toBeCloseTo(-0.1);
@@ -69,13 +94,13 @@ describe("Voice Test statistics", () => {
 
   it("at 0.95 measures Spread only on hups that peaked below full Thrust, and counts the rest in the Bias", () => {
     const [ann] = voiceTestStats([results("ann", { 0.95: [0.85, 0.95, 1, 1] })]).players;
-    const [top] = ann!.levels;
+    const [top] = ann!.targets;
     expect(top).toMatchObject({ hups: 4, spreadHups: 2 });
     expect(top!.spread).toBeCloseTo(Math.SQRT1_2 * 0.1);
     expect(top!.bias).toBeCloseTo(0);
   });
 
-  it("pools each level's Spread across players, weighting each by its hups", () => {
+  it("pools each target's Spread across players, weighting each by its hups", () => {
     const stats = voiceTestStats([
       results("ann", { 0.65: [0.55, 0.65, 0.75], 0.8: [0.7, 0.8, 0.9] }),
       // Bob always misses the same way: no Spread, all Bias. His second file adds to the same player.
@@ -83,17 +108,17 @@ describe("Voice Test statistics", () => {
       results("bob", { 0.65: [0.7] }),
     ]);
     expect(stats.players.map((p) => p.name)).toEqual(["ann", "bob"]);
-    expect(stats.players[1]!.levels[0]!.hups).toBe(3);
-    expect(stats.players[1]!.levels[0]!.spread).toBeCloseTo(0);
+    expect(stats.players[1]!.targets[0]!.hups).toBe(3);
+    expect(stats.players[1]!.targets[0]!.spread).toBeCloseTo(0);
     // 0.65: ann's 2 degrees of freedom at variance 0.01, bob's 2 at 0: sqrt(0.02 / 4).
     expect(stats.pooled.map((l) => l.target)).toEqual([0.65, 0.8]);
     expect(stats.pooled[0]!.spread).toBeCloseTo(Math.sqrt(0.005));
     expect(stats.pooled[1]!.spread).toBeCloseTo(0.1);
-    // All levels: (0.02 + 0 + 0.02) / 6.
+    // All targets: (0.02 + 0 + 0.02) / 6.
     expect(stats.spread).toBeCloseTo(Math.sqrt(0.04 / 6));
   });
 
-  it("flags a level whose pooled Spread is more than 1.5× another's", () => {
+  it("flags a target whose pooled Spread is more than 1.5× another's", () => {
     const even = voiceTestStats([results("ann", { 0.65: [0.6, 0.7], 0.8: [0.74, 0.86] })]);
     expect(even.uneven).toBe(false);
     const uneven = voiceTestStats([results("ann", { 0.65: [0.6, 0.7], 0.8: [0.72, 0.88] })]);

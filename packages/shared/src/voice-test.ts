@@ -35,19 +35,49 @@ const BOOST_TICKS = (() => {
  * dropping it would make the Spread look smaller than it is.
  */
 export function hupPeak(loudness: number[], range: ThrustRange): HupPeak {
-  const thrust = loudness.map((l) => loudnessToThrust(l, range));
+  const thrust = hupThrust(loudness, range);
   const db = loudness.map(loudnessToDb);
-  const crossed = thrust.findIndex((t) => t >= PHYSICS.jumpThreshold);
-  const [from, to] = crossed < 0 ? [0, db.length] : [crossed, Math.min(db.length, crossed + 1 + BOOST_TICKS)];
+  const takeOff = jumpBoost(thrust);
+  const [from, to] = takeOff ? [takeOff.from, Math.min(thrust.length, takeOff.to)] : [0, thrust.length];
 
   // The loudest tick, which is also the highest Thrust; past full Thrust it still tells ties apart.
-  let peak = from;
-  for (let i = from; i < to; i++) if (db[i]! > db[peak]!) peak = i;
+  let loudest = from;
+  for (let i = from; i < to; i++) if (db[i]! > db[loudest]!) loudest = i;
+  // The game sees the peak from the first tick at that Thrust: a clamped hup peaks on reaching 1.
+  let peak = loudest;
+  while (peak > from && thrust[peak - 1] === thrust[loudest]) peak--;
 
   // The voicing that leads to the peak starts after the last silent tick before it.
   let onset = peak;
   while (onset > 0 && thrust[onset - 1]! > 0) onset--;
-  return { peakThrust: thrust[peak] ?? 0, peakDb: db[peak] ?? loudnessToDb(0), riseTicks: peak - onset + 1 };
+  return { peakThrust: thrust[peak] ?? 0, peakDb: db[loudest] ?? loudnessToDb(0), riseTicks: peak - onset + 1 };
+}
+
+/** Each tick's Thrust, through the same Loudness → Thrust mapping as play. */
+function hupThrust(loudness: number[], range: ThrustRange): number[] {
+  return loudness.map((l) => loudnessToThrust(l, range));
+}
+
+/**
+ * The ticks [from, to) whose Thrust shapes the jump: take-off, where Thrust first crosses the jump
+ * threshold, and the boost after it. `to` may run past the end of the hup. Null if it never crosses.
+ */
+function jumpBoost(thrust: number[]): { from: number; to: number } | null {
+  const from = thrust.findIndex((t) => t >= PHYSICS.jumpThreshold);
+  return from < 0 ? null : { from, to: from + 1 + BOOST_TICKS };
+}
+
+/**
+ * Why a hup's window can't measure it, so it is asked for again: `early`, voice already going when
+ * the window opened, so its start and maybe its peak were missed; `late`, a take-off too near the
+ * end for its boost to fit. A silent hup is no problem: it is a hup that missed low, and it counts.
+ */
+export function hupTimingProblem(loudness: number[], range: ThrustRange): "early" | "late" | null {
+  const thrust = hupThrust(loudness, range);
+  if (thrust[0]! > 0) return "early";
+  const takeOff = jumpBoost(thrust);
+  if (takeOff && takeOff.to > thrust.length) return "late";
+  return null;
 }
 
 /** The target Thrusts, each hupped `HUPS_PER_TARGET` times in a scored Voice Test. */
@@ -71,14 +101,11 @@ export function voiceTestSequence(random: () => number = Math.random): { target:
 }
 
 /** One scored hup, as a results file records it. */
-export interface VoiceTestHup {
+export interface VoiceTestHup extends HupPeak {
   /** The Thrust the player aimed for. */
   target: number;
-  peakThrust: number;
-  peakDb: number;
   /** The player's range width in dB (`fullDb - floorDb`): how many dB one whole Thrust took. */
   rangeDb: number;
-  riseTicks: number;
 }
 
 /** What "Copy results" gives, committed as `docs/voice-test/<name>-<date>.json`. No Browser ID. */
@@ -91,35 +118,35 @@ export interface VoiceTestResults {
   hups: VoiceTestHup[];
 }
 
-export interface LevelStats {
+export interface PooledSpread {
+  /**
+   * The sd of the peaks around each player's own average, in Thrust; null with nothing to measure.
+   * The Human Model's `voicePeakErrorDb` is this times `RANGE_WIDTH_DB`, the dB `voicePeak` spreads
+   * one whole Thrust over; not the sd of the raw peak dB, as a player's own range is seldom that wide.
+   */
+  spread: number | null;
+}
+
+/** One player's hups at one target. Its Spread needs two hups to measure. */
+export interface TargetStats extends PooledSpread {
   target: number;
   /** Scored hups at this target. */
   hups: number;
   /** Average peak minus target, in Thrust, over every hup (a pile-up at full Thrust shows here). */
   bias: number;
-  /** The sd of the peaks around their own average, in Thrust; null with under two hups to measure. */
-  spread: number | null;
-  /** The same, of the raw peak dB: the unit the Human Model's voice flaw is in. */
-  spreadDb: number | null;
   /** The hups the Spread was measured on: at the top target, those that peaked below full Thrust. */
   spreadHups: number;
 }
 
-export interface PooledSpread {
-  /** Thrust, and the same in raw peak dB; null with nothing to measure. */
-  spread: number | null;
-  spreadDb: number | null;
-}
-
-/** A level's pooled Spread differing from another's by more than this many times is flagged. */
+/** A target's pooled Spread differing from another's by more than this many times is flagged. */
 export const UNEVEN_RATIO = 1.5;
 
-/** Its own Spread is every player and level pooled together. */
+/** Its own Spread is every player and target pooled together. */
 export interface VoiceTestStats extends PooledSpread {
-  players: { name: string; levels: LevelStats[] }[];
-  /** Each level's Spread pooled across players. */
+  players: { name: string; targets: TargetStats[] }[];
+  /** Each target's Spread pooled across players. */
   pooled: (PooledSpread & { target: number })[];
-  /** Whether one level's pooled Spread is more than `UNEVEN_RATIO` times another's. */
+  /** Whether one target's pooled Spread is more than `UNEVEN_RATIO` times another's. */
   uneven: boolean;
   /** Over every scored hup. */
   riseTicks: { mean: number; median: number } | null;
@@ -134,7 +161,7 @@ function sd(xs: number[]): number | null {
   return Math.sqrt(xs.reduce((a, x) => a + (x - m) ** 2, 0) / (xs.length - 1));
 }
 
-function levelStats(target: number, hups: VoiceTestHup[]): LevelStats {
+function targetStats(target: number, hups: VoiceTestHup[]): TargetStats {
   // A peak at full Thrust says only "at least 1": it is clamped, so it would shrink the Spread.
   const measured = target === TOP_TARGET ? hups.filter((h) => h.peakThrust < 1) : hups;
   return {
@@ -142,12 +169,11 @@ function levelStats(target: number, hups: VoiceTestHup[]): LevelStats {
     hups: hups.length,
     bias: mean(hups.map((h) => h.peakThrust)) - target,
     spread: sd(measured.map((h) => h.peakThrust)),
-    spreadDb: sd(measured.map((h) => h.peakDb)),
     spreadHups: measured.length,
   };
 }
 
-/** Groups hups by a key, in first-seen order. */
+/** Groups items by a key, in first-seen order. */
 function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
   const groups = new Map<K, T[]>();
   for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), item]);
@@ -158,12 +184,11 @@ function groupBy<T, K>(items: T[], key: (item: T) => K): Map<K, T[]> {
  * Spreads pooled the usual way: each player's variance around their own average, weighted by its
  * degrees of freedom (hups − 1), so one player's Bias never counts as Spread.
  */
-function pool(levels: LevelStats[]): PooledSpread {
-  const measured = levels.filter((l) => l.spread !== null);
-  const df = measured.reduce((a, l) => a + l.spreadHups - 1, 0);
-  const pooled = (sdOf: (l: LevelStats) => number) =>
-    df === 0 ? null : Math.sqrt(measured.reduce((a, l) => a + (l.spreadHups - 1) * sdOf(l) ** 2, 0) / df);
-  return { spread: pooled((l) => l.spread!), spreadDb: pooled((l) => l.spreadDb!) };
+function pool(stats: TargetStats[]): PooledSpread {
+  const measured = stats.filter((stat) => stat.spread !== null);
+  const df = measured.reduce((a, stat) => a + stat.spreadHups - 1, 0);
+  const variance = measured.reduce((a, stat) => a + (stat.spreadHups - 1) * stat.spread! ** 2, 0);
+  return { spread: df === 0 ? null : Math.sqrt(variance / df) };
 }
 
 function median(xs: number[]): number {
@@ -177,19 +202,19 @@ export function voiceTestStats(files: VoiceTestResults[]): VoiceTestStats {
   const byPlayer = groupBy(files, (f) => f.name);
   const players = [...byPlayer].map(([name, fs]) => {
     const byTarget = groupBy(fs.flatMap((f) => f.hups), (h) => h.target);
-    const levels = [...byTarget].sort(([a], [b]) => a - b).map(([target, hups]) => levelStats(target, hups));
-    return { name, levels };
+    const targets = [...byTarget].sort(([a], [b]) => a - b).map(([target, hups]) => targetStats(target, hups));
+    return { name, targets };
   });
-  const allLevels = players.flatMap((p) => p.levels);
-  const pooled = [...groupBy(allLevels, (l) => l.target)]
+  const allTargets = players.flatMap((p) => p.targets);
+  const pooled = [...groupBy(allTargets, (stat) => stat.target)]
     .sort(([a], [b]) => a - b)
-    .map(([target, levels]) => ({ target, ...pool(levels) }));
-  const spreads = pooled.flatMap((l) => (l.spread === null ? [] : [l.spread]));
+    .map(([target, stats]) => ({ target, ...pool(stats) }));
+  const spreads = pooled.flatMap((stat) => (stat.spread === null ? [] : [stat.spread]));
   const rise = files.flatMap((f) => f.hups.filter((h) => h.peakThrust > 0).map((h) => h.riseTicks));
   return {
     players,
     pooled,
-    ...pool(allLevels),
+    ...pool(allTargets),
     uneven: spreads.length > 1 && Math.max(...spreads) > UNEVEN_RATIO * Math.min(...spreads),
     riseTicks: rise.length === 0 ? null : { mean: mean(rise), median: median(rise) },
   };

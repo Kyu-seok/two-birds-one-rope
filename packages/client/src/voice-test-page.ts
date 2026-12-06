@@ -6,6 +6,7 @@ import {
   VOICE_TEST_TARGETS,
   calibratedRange,
   hupPeak,
+  hupTimingProblem,
   loudnessToThrust,
   voiceTestSequence,
   voiceTestStats,
@@ -31,6 +32,13 @@ const RESULT_MS = 1200;
 /** How far either side of the target the band on the meter reaches, in Thrust. */
 const BAND_HALF_WIDTH = 0.02;
 const METER_HEIGHT = 220;
+/** How many times one hup is asked for, mistimed, before the last try is kept as it is. */
+const MAX_TRIES = 3;
+/** What the player is told when a hup is asked for again. */
+const AGAIN = {
+  early: "Too soon: wait for Hup!",
+  late: "A little late.",
+} as const;
 
 /**
  * One player measures how far their jump peaks land from a target Thrust, with the same
@@ -65,7 +73,7 @@ async function start(body: HTMLElement) {
   }
   const range = calibratedRange(calibration, sensitivity);
   const hups = await runHups(mic, range, body);
-  results(body, { sensitivity, calibration, hups });
+  showResults(body, { sensitivity, calibration, hups });
 }
 
 /** A Mic driven by the number keys: each key's Thrust turned back into the Loudness that gives it. */
@@ -112,10 +120,19 @@ async function runHups(mic: Mic, range: ThrustRange, body: HTMLElement): Promise
     target = hup.target;
     marker = undefined;
     count.textContent = hup.warmUp ? `Practice ${i + 1} of ${warmUps}` : `Hup ${i + 1 - warmUps} of ${sequence.length - warmUps}`;
-    cue.textContent = `Get ready: aim for ${target.toFixed(2)}`;
-    await wait(READY_MS);
-    cue.textContent = "Hup!";
-    const peak = hupPeak(await sampleTicks(mic, HUP_MS), range);
+    let samples: number[];
+    let ready = `Get ready: aim for ${target.toFixed(2)}`;
+    for (let tries = 1; ; tries++) {
+      cue.textContent = ready;
+      await wait(READY_MS);
+      cue.textContent = "Hup!";
+      samples = await sampleTicks(mic, HUP_MS);
+      const problem = hupTimingProblem(samples, range);
+      // A room too noisy for its Calibration starts every window voiced: keep the hup rather than ask forever.
+      if (!problem || tries === MAX_TRIES) break;
+      ready = `${AGAIN[problem]} Again, aim for ${target.toFixed(2)}`;
+    }
+    const peak = hupPeak(samples, range);
     marker = peak.peakThrust;
     cue.textContent = `Peaked at ${peak.peakThrust.toFixed(2)}${peak.peakThrust < PHYSICS.jumpThreshold ? " (no jump)" : ""}`;
     if (!hup.warmUp) {
@@ -157,7 +174,7 @@ function today(): string {
 }
 
 /** The end screen: a summary, and the results as JSON under a name the player types. */
-function results(body: HTMLElement, measured: Omit<VoiceTestResults, "name" | "date">) {
+function showResults(body: HTMLElement, measured: Omit<VoiceTestResults, "name" | "date">) {
   const date = today();
   const calibration = {
     noiseFloorDb: round(measured.calibration.noiseFloorDb, 2),
@@ -167,10 +184,10 @@ function results(body: HTMLElement, measured: Omit<VoiceTestResults, "name" | "d
 
   const [mine] = voiceTestStats([{ name: "", date, ...measured }]).players;
   const rows = VOICE_TEST_TARGETS.map((target) => {
-    const l = mine?.levels.find((l) => l.target === target);
-    if (!l) return "";
-    const spread = l.spread === null ? "–" : l.spread.toFixed(3);
-    return `<tr><td>${target.toFixed(2)}</td><td>${(target + l.bias).toFixed(3)}</td><td>${spread}</td></tr>`;
+    const stat = mine?.targets.find((s) => s.target === target);
+    if (!stat) return "";
+    const spread = stat.spread === null ? "–" : stat.spread.toFixed(3);
+    return `<tr><td>${target.toFixed(2)}</td><td>${(target + stat.bias).toFixed(3)}</td><td>${spread}</td></tr>`;
   }).join("");
 
   body.innerHTML = `<p><strong>Done: thank you!</strong></p>
@@ -190,6 +207,8 @@ function results(body: HTMLElement, measured: Omit<VoiceTestResults, "name" | "d
   input.oninput = () => {
     copy.disabled = !name();
     copied.textContent = "";
+    // Its JSON has the old name in it.
+    fallback.hidden = true;
   };
   copy.onclick = async () => {
     const text = json(name());
