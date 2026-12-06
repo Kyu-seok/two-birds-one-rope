@@ -3,13 +3,13 @@
  * module: `view` (world to screen, depth), `palette` (Scenery and Course colours, following
  * Distance from dawn to night), `scenery` (sky, clouds, hills, the dark below gaps), `night`
  * (stars, moon, the glow around each Bird), `course` (ground and ceiling boxes, markers, hints),
- * `hazards` (crumbling and moving platforms, gusts), `birds` (Birds and Rope) and `hud`.
+ * `hazards` (biscuits, planks, curtains, Gusts), `birds` (Birds and Rope) and `hud`.
  */
 import { followCamera, type Point } from "../camera.ts";
 import { BIRDS, layoutAt, runCourse, type Bird, type PerBird, type RunState, type WorldState } from "@tbob/shared";
 import { BIRD_COLORS, drawBird, drawRope } from "./birds.ts";
 import { drawCourse, drawHints, drawMarkers } from "./course.ts";
-import { drawGusts, hazardLook } from "./hazards.ts";
+import { drawGusts, drawHazards, hazardLook } from "./hazards.ts";
 import { drawHud } from "./hud.ts";
 import { drawNightGlow } from "./night.ts";
 import { followDistance, paletteAt } from "./palette.ts";
@@ -38,6 +38,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let cam: Point | null = null;
   // The Distance the sky shows: the Run's, but sweeping rather than jumping back when a Run starts.
   let skyDistance = 0;
+  // Whether the player asked for less motion: fewer crumbs and wind ribbons.
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function resize() {
     const dpr = window.devicePixelRatio || 1;
@@ -67,8 +69,10 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     drawScenery(ctx, view, pal, time);
     drawChasm(ctx, view, pal);
     drawMarkers(ctx, view);
-    drawCourse(ctx, view, pal, near, hazardLook(time, f.world.crumbling));
-    drawGusts(ctx, view, near, time);
+    const reducedMotion = reduceMotion.matches;
+    drawCourse(ctx, view, pal, near, hazardLook);
+    drawHazards(ctx, view, pal, course, near, time, f.world.crumbling, reducedMotion);
+    drawGusts(ctx, view, near, time, reducedMotion);
     drawHints(ctx, view, pal, course);
     drawNightGlow(ctx, view, pal, f.world.birds);
     drawRope(ctx, view, pink, blue, f.world.ropeLength, near.ground);
