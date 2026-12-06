@@ -9,6 +9,9 @@ import type { Course, Crumble, Gust, Motion, Span } from "./course.ts";
 /** When each crumbling span was first stood on, in Run seconds, by its key. Kept in the world. */
 export type Crumbling = Readonly<Record<string, number>>;
 
+/** The key of ground span `i` of the Piece placed at `x`: the same at every moment of the Run. */
+export const spanKey = (x: number, i: number) => `${x}:${i}`;
+
 /** A ground span placed on the Course, in Course coordinates. */
 export interface PlacedSpan extends Span {
   /** Which span of which placed Piece this is, the same at every moment of the Run. */
@@ -55,7 +58,7 @@ export function layoutAt(course: Course, from: number, to: number, time: number,
   const layout: Layout = { ground: [], ceilings: [], gusts: [] };
   for (const { x, piece } of course.piecesBetween(from, to)) {
     piece.ground.forEach((s, i) => {
-      const key = `${x}:${i}`;
+      const key = spanKey(x, i);
       if (hasCrumbled(s, crumbling[key], time)) return;
       const shift = x + (s.move ? motionOffset(s.move, time) : 0);
       layout.ground.push({ ...s, key, from: s.from + shift, to: s.to + shift });

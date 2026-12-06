@@ -17,10 +17,13 @@ import { setupChat } from "./chat.ts";
 import { KEYS_MODE, keyboardThrust } from "./keys.ts";
 import { openMic, type Mic } from "./mic.ts";
 import { createRoom, joinRoom, type RoomSocket } from "./net.ts";
-import { createRenderer } from "./render.ts";
+import { createRenderer } from "./render/index.ts";
+import { createEffects } from "./render/effects.ts";
 import { loadBrowserId, rememberTeam } from "./identity.ts";
+import { detectMoments } from "./moments.ts";
 import { rememberCalibration, savedCalibration } from "./saved-calibration.ts";
 import { setupRunScreen, type Scores } from "./run.ts";
+import { createGameSound, setupMuteButton, type GameSound } from "./sound.ts";
 import { startVoice, type VoiceLink } from "./voice.ts";
 
 const panel = document.getElementById("panel")!;
@@ -80,6 +83,10 @@ async function enter(roomCode: string) {
   }
 
   let myBird: Bird | null = null;
+  let sound: GameSound | null = null;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const reducedMotion = () => reduceMotion.matches;
+  const effects = createEffects({ reducedMotion });
   let voice: VoiceLink | null = null;
   let prev: { msg: StateMsg; at: number } | null = null;
   let latest: { msg: StateMsg; at: number } | null = null;
@@ -96,6 +103,8 @@ async function enter(roomCode: string) {
           myBird = msg.bird;
           chat = setupChat((text) => socket?.send({ type: "chat", text }));
           voice = startVoice(msg.bird, mic.stream ?? null, (signal) => socket?.send({ type: "signal", signal }));
+          sound = createGameSound(localStorage, msg.bird);
+          setupMuteButton(document.getElementById("mute") as HTMLButtonElement, sound);
           panel.hidden = true;
           canvas.hidden = false;
           start();
@@ -126,6 +135,11 @@ async function enter(roomCode: string) {
           break;
         }
         case "state":
+          if (latest) {
+            const moments = detectMoments(latest.msg, msg);
+            sound?.play(moments);
+            effects.react(moments, msg.world);
+          }
           // A new Run puts the Birds back at the start: don't smooth them back across the Course.
           prev = latest?.msg.run.phase === msg.run.phase ? latest : null;
           latest = { msg, at: performance.now() };
@@ -140,7 +154,7 @@ async function enter(roomCode: string) {
   );
 
   function start() {
-    const draw = createRenderer(canvas);
+    const draw = createRenderer(canvas, effects, reducedMotion);
     let myLoudness = 0;
 
     // Two tabs on one machine share one mic, so holding Space forces full Thrust in this tab

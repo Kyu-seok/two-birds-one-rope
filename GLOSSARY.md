@@ -111,6 +111,10 @@ _Avoid_: Wind zone, fan
 A Piece's difficulty: Easy, Medium or Hard. Harder Tiers appear more often with Distance.
 _Avoid_: Difficulty level
 
+**Scenery**:
+Everything drawn that is not part of the Course: hills, clouds, grass, sky. It never affects play and never hides a Bird, a ledge or a gap.
+_Avoid_: Background, decoration, backdrop
+
 ## Scoring
 
 **Distance**:

@@ -186,13 +186,32 @@ export const PIECES: readonly Piece[] = [
   ...HARD_PIECES,
 ];
 
+/** One stretch of the Tier ramp: a weight changing `by` this much from `start` meters over `span` meters. */
+export interface RampStretch {
+  start: number;
+  span: number;
+  by: number;
+}
+
+/**
+ * The Tier ramp behind `tierWeights`: Easy falls away from 30 m until it is rare at 830 m, Medium
+ * creeps in from 30 m, Hard from 120 m. The time of day (client) follows the same turning points.
+ */
+export const TIER_RAMP: Readonly<Record<Tier, RampStretch>> = {
+  easy: { start: 30, span: 800, by: 0.85 },
+  medium: { start: 30, span: 200, by: 1.2 },
+  hard: { start: 120, span: 600, by: 1.5 },
+};
+
 /**
  * How likely each Tier is for the next Piece at `distance` meters (counted, like Distance, from
- * where the random Pieces begin). All Easy at the start; Medium creeps in after 30 m and Hard after 120 m, until Easy is rare.
+ * where the random Pieces begin). All Easy at the start; Medium and then Hard creep in where
+ * `TIER_RAMP` says, until Easy is rare.
  */
 export function tierWeights(distance: number): Record<Tier, number> {
-  const ramp = (start: number, span: number) => Math.min(1, Math.max(0, (distance - start) / span));
-  const raw = { easy: 1 - 0.85 * ramp(30, 800), medium: 1.2 * ramp(30, 200), hard: 1.5 * ramp(120, 600) };
+  const ramp = ({ start, span }: RampStretch) => Math.min(1, Math.max(0, (distance - start) / span));
+  const { easy, medium, hard } = TIER_RAMP;
+  const raw = { easy: 1 - easy.by * ramp(easy), medium: medium.by * ramp(medium), hard: hard.by * ramp(hard) };
   const total = raw.easy + raw.medium + raw.hard;
   return { easy: raw.easy / total, medium: raw.medium / total, hard: raw.hard / total };
 }

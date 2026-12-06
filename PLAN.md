@@ -103,8 +103,11 @@ Terms in capitals are defined in `GLOSSARY.md`; key decisions are in `docs/adr/`
   - Server: Node + `ws`, one Room = one 30 Hz simulation loop.
   - Shared package: Piece data, message types, physics constants.
 - Desktop browsers only.
-- Art: simple vector shapes drawn on the Canvas, pastel style. A few sound effects
-  (steps, jump, bonk, Rope snap taut, fall, Run End).
+- Art: a flat pastel "layer cake" drawn in code on Canvas 2D. Platforms show a thin top
+  strip and a striped front face; two hill layers of Scenery move at different speeds behind
+  the Course; the sky moves from dawn to night as the Tiers ramp up. Scenery never affects
+  play, and the front edge of a top strip is exactly where the platform ends. Voice shows as
+  rings from the beak. A few sound effects (steps, jump, bonk, Rope snap taut, fall, Run End).
 
 ## Hosting (ADR 0006)
 

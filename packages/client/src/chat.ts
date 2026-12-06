@@ -1,5 +1,5 @@
 import { CHAT_MAX_LENGTH, chatText, type Bird } from "@tbob/shared";
-import { BIRD_COLORS } from "./render.ts";
+import { BIRD_COLORS } from "./render/index.ts";
 
 /**
  * The Room chat box: the silent way to coordinate, since talking moves your Bird (ADR 0001).
