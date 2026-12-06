@@ -37,7 +37,7 @@ const catalog: readonly PieceCheck[] = PIECES.map((piece) => ({ name: piece.name
  * The Opening's roof checked by hops alone: the soft hop its hint teaches, for pairs that don't
  * drop into the dip and climb out. Held to the Opening's bar, like the whole Opening.
  */
-const openingRoofHopOnly: PieceCheck = { ...openingRoof!, name: "opening roof (hop only)", hopsOnly: true };
+export const openingRoofHopOnly: PieceCheck = { ...openingRoof!, name: "opening roof (hop only)", hopsOnly: true };
 
 /**
  * What the CI gate holds to their thresholds: every Piece in the catalog, checked whole, the

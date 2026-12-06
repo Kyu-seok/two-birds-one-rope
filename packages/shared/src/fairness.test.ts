@@ -3,7 +3,7 @@ import { checkPiece } from "./fairness.ts";
 import { fairnessReport } from "./fairness-report.ts";
 import { FAILURES, type Hop, type PieceCheck } from "./fairness-types.ts";
 import { FLAWLESS, HUMAN_MODEL } from "./human-model.ts";
-import { findCheck } from "./piece-checks.ts";
+import { findCheck, openingRoofHopOnly } from "./piece-checks.ts";
 import type { Piece } from "./course.ts";
 
 /** The Pieces where a gap sits under a low ceiling, the Opening's roof among them. */
@@ -79,7 +79,7 @@ describe("checking the ceiling Pieces with Human Models", () => {
 
   it("measures the Thrust window in dB of voice: a few dB, wider under a higher ceiling over the same gap", () => {
     const low = checkPiece(check("low ceiling"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
-    const roof = checkPiece(check("opening roof (hop only)"), { model: FLAWLESS, tries: 1 }).thrustWindow!;
+    const roof = checkPiece(openingRoofHopOnly, { model: FLAWLESS, tries: 1 }).thrustWindow!;
     // Both are a 1 m gap under a ceiling, the Opening's roof the higher: it leaves room for a louder hop.
     expect(roof.from).toBe(low.from);
     expect(roof.to).toBeGreaterThan(low.to);

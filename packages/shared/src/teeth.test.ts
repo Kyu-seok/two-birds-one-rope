@@ -35,7 +35,7 @@ describe("the carelessness each Piece exists to punish", () => {
 });
 
 describe("Teeth: careless pairs fail", () => {
-  it("is measured too loud on the ceiling Pieces, and too-loud pairs nearly always fail by bonking, as the 'too loud bonks' tests have it", () => {
+  it("is measured too loud on the ceiling Pieces, and at least 85% of too-loud pairs fail, every one by bonking, as the 'too loud bonks' tests have it", () => {
     for (const c of CEILING_CHECKS.filter((c) => c.name !== "opening roof")) {
       const { teeth } = checkPiece(c, { tries: 40 });
       expect(teeth!.carelessness, c.name).toBe("too loud");

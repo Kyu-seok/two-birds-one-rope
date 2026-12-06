@@ -27,8 +27,8 @@ type Gate = "Fair" | "Teeth";
  */
 const KNOWN_FAILURES: readonly { piece: string; gate: Gate }[] = [
   // A voice's peak misses by more than the soft hop under a low ceiling allows (#19). No shape
-  // passes both bars at a ±2.5 dB voice error: a Full Voice jump must bonk, which caps the window
-  // just under 1, and at best careful pairs cross 80% (#27).
+  // passes both bars with the Human Model's voice error: a Full Voice jump must bonk, which caps
+  // the top of the Thrust window just under Full Voice (#30).
   { piece: "low ceiling", gate: "Fair" },
 ];
 

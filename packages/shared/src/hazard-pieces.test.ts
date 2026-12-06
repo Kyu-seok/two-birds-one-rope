@@ -301,9 +301,32 @@ describe("Hard: narrow pillars", () => {
     expect(playPast(p, p.length, players)).toMatchObject({ fallen: false, dropped: false });
   });
 
-  it("drop a Bird whose jump is too loud: it overshoots the pillar", () => {
+  // Taking off 0.3 m nearer the edge than the scripts stop, as a Bird does whose voice goes quiet a moment late.
+  const nearTheEdge = (jump: number) =>
+    hopping([
+      { edge: 5.3, jump, inStep: true },
+      { edge: 7.4, jump, inStep: true },
+      { edge: 9.9, jump, inStep: true },
+    ]);
+
+  it("drop a Bird whose jump is too loud from near the edge: it overshoots the pillar, where a careful jump lands", () => {
+    expect(playPast(p, p.length, nearTheEdge(0.8))).toMatchObject({ fallen: false, dropped: false });
+    expect(playPast(p, p.length, nearTheEdge(1), 6).dropped).toBe(true);
+  });
+
+  it("still land a Full Voice jump from a dead stop half a metre short of the edge", () => {
+    const course = courseWith(p);
     const players = hopping([{ edge: 5, jump: 1, inStep: true }]);
-    expect(playPast(p, p.length, players, 6).dropped).toBe(true);
+    let w = atStart();
+    let lead: number | undefined;
+    for (let i = 0; i < 6 * TICK_HZ && lead === undefined; i++) {
+      const before = w;
+      w = stepWorld(w, players(w), TICK, course);
+      const landed = BIRDS.find((b) => !before.birds[b].grounded && w.birds[b].grounded);
+      if (landed) lead = w.birds[landed].x;
+    }
+    expect(lead).toBeGreaterThan(p.ground[1]!.from);
+    expect(lead).toBeLessThan(p.ground[1]!.to);
   });
 });
 

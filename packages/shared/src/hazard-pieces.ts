@@ -38,8 +38,8 @@ export const MEDIUM_PIECES: readonly Piece[] = [
     ceilings: [],
   },
   {
-    // Wider than the Easy one, under a ceiling: a hop well short of Full Voice gets across, a loud
-    // one bonks. The ceiling is high enough for a voice that misses by a few dB (#27).
+    // A gap under a ceiling: a hop well short of Full Voice gets across, a loud one bonks. The
+    // ceiling is high enough for a voice that misses by a few dB.
     name: "ceiling gap",
     tier: "medium",
     length: 11,
@@ -81,7 +81,7 @@ export const HARD_PIECES: readonly Piece[] = [
     ceilings: [{ from: 9, to: 12, height: 3.4 }],
   },
   {
-    // A headwind over the gap blows for 3.25 s in every 4.5 s. A jump into it clears the edge but
+    // A headwind over the gap blows for 3.25 s in every 4.5 s. A jump into it leaves the edge but
     // falls short, into the gap, to hang from the Rope. Jump in the calm.
     name: "gusts",
     tier: "hard",
@@ -94,9 +94,11 @@ export const HARD_PIECES: readonly Piece[] = [
     gusts: [{ from: 5, to: 6.5, push: -1.5, period: 4.5, on: 3.25 }],
   },
   {
-    // Two narrow pillars, 1.4 m wide and 1.1 m apart: a jump too soft falls short, one too loud
-    // overshoots. The Rope keeps the Birds a pillar apart at most, so they go in step: as the one
-    // in front jumps to the next pillar, the other jumps onto the one it left.
+    // Two narrow pillars, 1.4 m wide and 1.1 m apart: a jump too soft falls short. One too loud
+    // overshoots only if it takes off near the edge, as a Bird does whose voice goes quiet a
+    // moment late while it walks up: a Full Voice jump from a dead stop half a metre short still
+    // lands. The Rope keeps the Birds a pillar apart at most, so they go in step: as the one in
+    // front jumps to the next pillar, the other jumps onto the one it left.
     name: "narrow pillars",
     tier: "hard",
     length: 16,
@@ -110,7 +112,7 @@ export const HARD_PIECES: readonly Piece[] = [
   },
   {
     // Two gaps in a row under a ceiling: both Birds must keep under it hop after hop. Each hop is
-    // a chance for a voice to miss, so two gaps, not more, with room to land between them (#27).
+    // a chance for a voice to miss, so two gaps, not more, with room to land between them.
     name: "ceiling run",
     tier: "hard",
     length: 17,
